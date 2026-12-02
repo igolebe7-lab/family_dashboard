@@ -20,7 +20,7 @@ export async function listWorkDates(item: Item, context: ActiveFamilyContext, oc
     rows = [mapOccurrenceRecord(await requireCollectionMethod(collection, 'getOne')(occurrenceId, memberRequestOptions(active)))];
   } else {
     const from = new Date(Date.now() - 30 * 86400000).toISOString(), to = new Date(Date.now() + 90 * 86400000).toISOString();
-    await ensureOccurrenceRange(active, { from, to });
+    if (item.recurrenceRule) await ensureOccurrenceRange(active, { from, to });
     const result = asRecord(await requireCollectionMethod(collection, 'getList')(1, 200, {
       filter: `family = "${escapeFilterValue(active.familyId)}" && item = "${escapeFilterValue(item.id)}" && (due_at = "" || (due_at >= "${pocketBaseFilterDate(from)}" && due_at < "${pocketBaseFilterDate(to)}") || (due_at < "${pocketBaseFilterDate(from)}" && status != "approved" && status != "done" && status != "cancelled" && status != "skipped"))`,
       sort: 'due_at,id', requestKey: null, ...memberRequestOptions(active)

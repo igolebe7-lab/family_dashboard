@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { observeAuthSession, refreshAuth } from '$lib/api/auth.api';
+import { observeAuthSession, refreshAuth, type AuthSession } from '$lib/api/auth.api';
 import type { ActiveFamilyContext } from '$lib/api/pocketbase';
 import type { BootstrapFamilyDependencies } from './family.bootstrap';
 import { familyStore, type createFamilyStore } from './family.store';
@@ -16,6 +16,7 @@ export type AppRouteGuardState = {
 };
 
 export type BootstrapClientAppDependencies = {
+  freshLoginSession?: AuthSession;
   refreshAuth?: typeof refreshAuth;
   bootstrapFamilyContext?: (
     store: FamilyStoreApi,
@@ -59,7 +60,7 @@ async function runBootstrap(
   const isCurrent = () => entry.revision === session.getRevision();
 
   try {
-    const authSession = await refresh();
+    const authSession = dependencies.freshLoginSession ?? await refresh();
     if (!isCurrent()) return null;
 
     if (!authSession) {

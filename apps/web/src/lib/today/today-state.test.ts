@@ -13,7 +13,7 @@ describe('Today request lifecycle', () => {
   it('revalidates an expired range on navigation without background polling', async () => {
     vi.useFakeTimers();
     const listOccurrences = vi.fn().mockResolvedValue({ items: [], totalItems: 0 });
-    const state = createTodayState({ listOccurrences, listActivity: async () => [], listNotifications: async () => [] });
+    const state = createTodayState({ listOccurrences, listActivity: async () => [], countNotifications: async () => 0 });
     const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
     await state.load(input); await state.load(input);
     expect(listOccurrences).toHaveBeenCalledTimes(1);
@@ -27,7 +27,7 @@ describe('Today request lifecycle', () => {
     const rows: ItemOccurrence[] = [{ id: 'secret', family: 'family', item: 'event', kind: 'event', visibleTo: ['parent'], titleSnapshot: 'Revoked', categorySnapshot: 'family', startAt: '2026-06-10T08:00:00Z', allDay: false, status: 'todo' }];
     const listOccurrences = vi.fn().mockResolvedValueOnce({ items: rows, totalItems: 1 })
       .mockImplementationOnce(() => new Promise(done => { resolve = done; })).mockResolvedValue({ items: [], totalItems: 0 });
-    const state = createTodayState({ listOccurrences, listActivity: vi.fn().mockResolvedValue(feed), listNotifications: async () => [] });
+    const state = createTodayState({ listOccurrences, listActivity: vi.fn().mockResolvedValue(feed), countNotifications: async () => 0 });
     const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
     await state.load(input); const pending = state.refreshOccurrences();
     state.invalidate();
@@ -41,7 +41,7 @@ describe('Today request lifecycle', () => {
     let resolve!: (result: { items: ItemOccurrence[]; totalItems: number }) => void;
     const listOccurrences = vi.fn().mockResolvedValueOnce({ items: [], totalItems: 0 })
       .mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-    const state = createTodayState({ listOccurrences, listActivity: async () => [], listNotifications: async () => [] });
+    const state = createTodayState({ listOccurrences, listActivity: async () => [], countNotifications: async () => 0 });
     const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
     await state.load(input);
     const pending = state.refreshOccurrences();
@@ -54,8 +54,8 @@ describe('Today request lifecycle', () => {
   });
   it('keeps only one range and never reuses records across families or timezones', async () => {
     const listOccurrences = vi.fn().mockResolvedValue({ items: [], totalItems: 0 });
-    const listActivity = vi.fn().mockResolvedValue([]), listNotifications = vi.fn().mockResolvedValue([]);
-    const state = createTodayState({ listOccurrences, listActivity, listNotifications });
+    const listActivity = vi.fn().mockResolvedValue([]), countNotifications = vi.fn().mockResolvedValue(0);
+    const state = createTodayState({ listOccurrences, listActivity, countNotifications });
     const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
     await state.load(input);
     await state.load({ ...input, date: new Date(2026, 5, 18) });
@@ -72,7 +72,7 @@ describe('Today request lifecycle', () => {
   it('invalidates the cache on failed refresh and retries the same week', async () => {
     const listOccurrences = vi.fn().mockResolvedValueOnce({ items: [], totalItems: 0 })
       .mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ items: [], totalItems: 0 });
-    const state = createTodayState({ listOccurrences, listActivity: async () => [], listNotifications: async () => [] });
+    const state = createTodayState({ listOccurrences, listActivity: async () => [], countNotifications: async () => 0 });
     const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
     await state.load(input); await state.refreshOccurrences();
     expect(get(state).status).toBe('error');
@@ -86,7 +86,7 @@ describe('Today request lifecycle', () => {
     const listOccurrences = vi.fn().mockImplementationOnce(() => new Promise(done => { resolveRows = done; }))
       .mockResolvedValue({ items: [], totalItems: 0 });
     const state = createTodayState({ listOccurrences,
-      listActivity: () => new Promise(done => { resolveFeed = done; }), listNotifications: async () => [] });
+      listActivity: () => new Promise(done => { resolveFeed = done; }), countNotifications: async () => 0 });
     const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
     const pending = state.load(input);
     await state.load({ ...input, date: new Date(2026, 5, 18) });
@@ -99,8 +99,8 @@ describe('Today request lifecycle', () => {
   it('reprojects an already loaded week without refetching unrelated data', async () => {
     const rows: ItemOccurrence[] = [{ id: 'tomorrow', family: 'family', item: 'event', kind: 'event', visibleTo: ['parent'], titleSnapshot: 'Tomorrow', categorySnapshot: 'family', startAt: '2026-06-11T08:00:00Z', endAt: '2026-06-11T09:00:00Z', allDay: false, status: 'todo' }];
     const listOccurrences = vi.fn().mockResolvedValue({ items: rows, totalItems: 1 });
-    const listActivity = vi.fn().mockResolvedValue(feed), listNotifications = vi.fn().mockResolvedValue([{}]);
-    const state = createTodayState({ listOccurrences, listActivity, listNotifications });
+    const listActivity = vi.fn().mockResolvedValue(feed), countNotifications = vi.fn().mockResolvedValue(1);
+    const state = createTodayState({ listOccurrences, listActivity, countNotifications });
     await state.load({ context, date, view: 'day', members: [], timezone: 'Europe/Moscow' });
     expect(get(state).model.timelineItems).toHaveLength(0);
     await state.load({ context, date: new Date(2026, 5, 11), view: 'week', members: [], timezone: 'Europe/Moscow' });
@@ -108,7 +108,7 @@ describe('Today request lifecycle', () => {
     expect(get(state).notificationCount).toBe(1);
     expect(listOccurrences).toHaveBeenCalledTimes(1);
     expect(listActivity).toHaveBeenCalledTimes(1);
-    expect(listNotifications).toHaveBeenCalledTimes(1);
+    expect(countNotifications).toHaveBeenCalledTimes(1);
     await state.refreshOccurrences();
     expect(listOccurrences).toHaveBeenCalledTimes(2);
     await state.load({ context: { ...context, memberId: 'child' }, date, view: 'day', members: [], timezone: 'Europe/Moscow' });
@@ -120,7 +120,7 @@ describe('Today request lifecycle', () => {
     const state = createTodayState({
       loadToday: () => new Promise((done) => { resolve = done; }),
       listActivity: vi.fn().mockResolvedValue(feed),
-      listNotifications: vi.fn().mockResolvedValue([])
+      countNotifications: vi.fn().mockResolvedValue(0)
     });
     const pending = state.load({ context, date, view: 'week', members: [] });
     await Promise.resolve();
@@ -135,7 +135,7 @@ describe('Today request lifecycle', () => {
     const state = createTodayState({
       loadToday: () => new Promise((done) => { resolve = done; }),
       listActivity: vi.fn().mockResolvedValue(feed),
-      listNotifications: vi.fn().mockResolvedValue([{}])
+      countNotifications: vi.fn().mockResolvedValue(1)
     });
     const pending = state.load({ context, date, view: 'week', members: [] });
     state.reset(date);
@@ -152,7 +152,7 @@ describe('Today request lifecycle', () => {
       .mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }))
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(createTodayViewModel(date));
-    const state = createTodayState({ loadToday: loader, listActivity: vi.fn().mockResolvedValue([]), listNotifications: vi.fn().mockResolvedValue([]) });
+    const state = createTodayState({ loadToday: loader, listActivity: vi.fn().mockResolvedValue([]), countNotifications: vi.fn().mockResolvedValue(0) });
     const pending = state.load({ context, date, view: 'week', members: [] });
     const next = { context: { ...context, memberId: 'child' }, date, view: 'week' as const, members: [] };
     await state.load(next);
