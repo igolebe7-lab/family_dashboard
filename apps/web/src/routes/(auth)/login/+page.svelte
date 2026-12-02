@@ -26,11 +26,11 @@
     loading = true;
 
     try {
-      await login({
+      const freshLoginSession = await login({
         email: email.trim(),
         password
       });
-      const context = await bootstrapClientApp();
+      const context = await bootstrapClientApp(undefined, undefined, { freshLoginSession });
       await goto(context ? '/app/today' : '/app/onboarding', { replaceState: true });
     } catch (error) {
       console.warn('Failed to login.', error);

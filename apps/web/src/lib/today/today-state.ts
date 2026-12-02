@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 import { listActivity } from '$lib/api/activity.api';
-import { listUnreadNotifications } from '$lib/api/notifications.api';
+import { countUnreadNotifications } from '$lib/api/notifications.api';
 import type { ActiveFamilyContext } from '$lib/api/pocketbase';
 import { listOccurrencesInRange } from '$lib/api/occurrences.api';
 import type { TodayNavigationView } from '$lib/calendar/today-navigation';
@@ -24,7 +24,7 @@ export function createTodayState(dependencies: {
   loadToday?: typeof loadTodayViewModelFromOccurrences;
   listOccurrences?: typeof listOccurrencesInRange;
   listActivity?: typeof listActivity;
-  listNotifications?: typeof listUnreadNotifications;
+  countNotifications?: typeof countUnreadNotifications;
 } = {}) {
   let generation = 0;
   let occurrenceRequest = 0;
@@ -101,8 +101,8 @@ export function createTodayState(dependencies: {
     const epoch = generation;
     const request = ++notificationRequest;
     try {
-      const records = await (dependencies.listNotifications ?? listUnreadNotifications)(captured.context);
-      if (epoch === generation && request === notificationRequest) store.update((state) => ({ ...state, notificationCount: records.length, notificationError: null }));
+      const count = await (dependencies.countNotifications ?? countUnreadNotifications)(captured.context);
+      if (epoch === generation && request === notificationRequest) store.update((state) => ({ ...state, notificationCount: count, notificationError: null }));
     } catch {
       if (epoch === generation && request === notificationRequest) store.update((state) => ({ ...state, notificationError: 'Не удалось проверить уведомления.' }));
     }

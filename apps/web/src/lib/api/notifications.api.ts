@@ -18,6 +18,23 @@ export type InboxNotification = NotificationRecord & {
   destination: { href: string; label: string } | null;
 };
 
+function notificationScope(context: ActiveFamilyContext): string {
+  return `family = "${escapeFilterValue(context.familyId)}" && recipient_member = "${escapeFilterValue(context.memberId)}"`;
+}
+
+export async function countUnreadNotifications(context: Partial<ActiveFamilyContext>): Promise<number> {
+  const active = requireActiveContext(context);
+  const getList = requireCollectionMethod(getPocketBaseClient().collection(COLLECTIONS.notifications), 'getList');
+  const result = asRecord(await getList(1, 1, {
+    filter: `${notificationScope(active)} && read_at = ""`,
+    fields: 'id', requestKey: null, ...memberRequestOptions(active)
+  }));
+  if (typeof result.totalItems !== 'number' || !Number.isSafeInteger(result.totalItems) || result.totalItems < 0) {
+    throw new Error('Invalid unread notification count');
+  }
+  return result.totalItems;
+}
+
 export async function listUnreadNotifications(
   context: Partial<ActiveFamilyContext>
 ): Promise<NotificationRecord[]> {
@@ -32,8 +49,7 @@ export async function listNotifications(
   const notifications = getPocketBaseClient().collection(COLLECTIONS.notifications);
   const getList = requireCollectionMethod(notifications, 'getList');
   const filter = [
-    `family = "${escapeFilterValue(activeContext.familyId)}"`,
-    `recipient_member = "${escapeFilterValue(activeContext.memberId)}"`,
+    notificationScope(activeContext),
     options.unreadOnly ? 'read_at = ""' : '',
     options.createdBefore ? `created <= "${pocketBaseFilterDate(options.createdBefore)}"` : ''
   ]

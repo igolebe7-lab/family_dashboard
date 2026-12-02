@@ -133,6 +133,21 @@ describe('bootstrapClientApp', () => {
     });
   });
 
+  it('uses the session returned by password login without a second auth request', async () => {
+    const auth = createSessionStore();
+    const family = createFamilyStore();
+    const refreshAuth = vi.fn().mockResolvedValue(null);
+    const bootstrapFamilyContext = vi.fn().mockResolvedValue(context);
+
+    await expect(bootstrapClientApp(auth, family, {
+      freshLoginSession: session, refreshAuth, bootstrapFamilyContext
+    })).resolves.toEqual(context);
+
+    expect(refreshAuth).not.toHaveBeenCalled();
+    expect(bootstrapFamilyContext).toHaveBeenCalledWith(family, { preferredUserId: session.user.id });
+    expect(get(auth).token).toBe(session.token);
+  });
+
   it('clears stores when there is no valid auth session', async () => {
     const sessionStore = createSessionStore();
     const familyStore = createFamilyStore();

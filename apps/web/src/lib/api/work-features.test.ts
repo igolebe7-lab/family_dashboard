@@ -34,6 +34,18 @@ describe('work features', () => {
     getOne.mockResolvedValue({ id: 'o', family: 'f', item: 'wrong', kind: 'assignment' });
     await expect(listWorkDates(item, context, 'o')).rejects.toThrow();
   });
+  it('only materializes the family range when the opened work repeats', async () => {
+    const getList = vi.fn().mockResolvedValue({ items: [{ id: 'o', family: 'f', item: 'i', kind: 'task' }] });
+    const send = vi.fn().mockResolvedValue({ success: true });
+    setPocketBaseClient({ authStore: { token: 't', record: {}, isValid: true, clear() {} }, collection: () => ({ getList }), send });
+    const item = { id: 'i' } as Item;
+    const context = { familyId: 'f', memberId: 'm' };
+
+    expect(await listWorkDates(item, context)).toHaveLength(1);
+    expect(send).not.toHaveBeenCalled();
+    expect(await listWorkDates({ ...item, recurrenceRule: 'FREQ=WEEKLY' }, context)).toHaveLength(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
   it('reads child balances through the scoped endpoint without accepting invalid values', async () => {
     const send = vi.fn().mockResolvedValue({ balances: [{ memberId: 'c', balance: 7 }, { memberId: 'bad', balance: -1 }, { memberId: 'bad2', balance: '99' }] });
     setPocketBaseClient({ authStore: { token: 't', record: {}, isValid: true, clear() {} }, collection: () => ({}), send });
