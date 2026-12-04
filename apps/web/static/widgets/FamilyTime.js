@@ -161,7 +161,10 @@ async function render(k,family) {
   return w
 }
 if(config.runsInWidget) {
-  Script.setWidget(await render(cname(args.widgetParameter),config.widgetFamily))
+  const detected=config.widgetFamily
+  const accessory=config.runsInAccessoryWidget || String(detected).startsWith('accessory')
+  const family=accessory?'accessory':Script.name().trim()==='FamilyTime День'?'large':detected
+  Script.setWidget(await render(cname(args.widgetParameter),family))
 } else {
   try {
     const menu=new Alert();menu.title='FamilyTime';menu.message='Для предпросмотра используйте имя настройки уже работающего виджета.'

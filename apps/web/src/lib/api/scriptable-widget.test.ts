@@ -8,7 +8,7 @@ const row = { title: 'Рисование', name: 'Ева', clock: '17:00', day: 
 const data = { rows: [row], label: 'Семья', updated: new Date().toISOString(), validUntil: new Date(Date.now()+3600000).toISOString(), clock: '16:40' };
 const full = {...data, agenda:{current:[{...row,clock:'15:00',endClock:'18:00'}],next:[{...row,day:'Завтра'}],
   date:'2026-12-04', attention:[{...row,note:'На проверке',title:'Рюкзак'}], child:false,more:4,moreDate:'2026-12-05'}};
-async function widget(family: string, status = 200, cached = data, expanded:unknown=full, prior?:typeof full) {
+async function widget(family: string, status = 200, cached = data, expanded:unknown=full, prior?:typeof full, name='FamilyTime',accessory=false) {
   const keys = new Map([[key,'opaque'],[key+'.cache',JSON.stringify(cached)]]);
   if(prior)keys.set(key+'.large',JSON.stringify(prior));
   const labels:string[] = [], stacks:Stack[] = [],requests:string[]=[];
@@ -20,15 +20,22 @@ async function widget(family: string, status = 200, cached = data, expanded:unkn
   }
   let root = new Stack();
   await runInNewContext('(async()=>{'+script+'})()', {
-    config:{runsInWidget:true,widgetFamily:family},args:{}, Keychain:{contains:keys.has.bind(keys),get:keys.get.bind(keys),set:keys.set.bind(keys),remove:keys.delete.bind(keys)},
+    config:{runsInWidget:true,widgetFamily:family,runsInAccessoryWidget:accessory},args:{}, Keychain:{contains:keys.has.bind(keys),get:keys.get.bind(keys),set:keys.set.bind(keys),remove:keys.delete.bind(keys)},
     Request:class{constructor(readonly url:string){requests.push(url)}response={statusCode:status};loadString(){return JSON.stringify(this.url.endsWith('size=large')?expanded:data);}},
     LinearGradient:class{},
     ListWidget:Stack, Color:class{static dynamic(){return {};}},
     Font:{systemFont:()=>0,semiboldSystemFont:()=>0,mediumSystemFont:()=>0,boldSystemFont:()=>0},
-    Script:{setWidget:(w:Stack)=>{root=w;},complete(){}}
+    Script:{name:()=>name,setWidget:(w:Stack)=>{root=w;},complete(){}}
   });
   return {keys,labels,stacks,root,requests};
 }
+it('allows a named day script without exposing titles on the Lock Screen',async()=>{
+  expect((await widget('medium',200,data,full,undefined,'FamilyTime День')).labels).toContain('День семьи');
+  for(const [f,accessory] of [['accessoryRectangular',false],['',true]] as const){
+    const w=await widget(f,200,data,full,undefined,'FamilyTime День',accessory);
+    expect(w.labels).toEqual(['Следующее · 17:00']);expect(w.requests[0]).toMatch(/widgets\/today$/);
+  }
+});
 it.each(['large','extraLarge','extraLargePortrait'])('never renders a compact timeline for %s on the Home Screen',async family=>{
   const live=await widget(family);expect(live.labels).toContain('День семьи');
   const missing=await widget(family,200,data,data);
