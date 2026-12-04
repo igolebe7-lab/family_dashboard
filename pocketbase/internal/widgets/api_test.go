@@ -88,6 +88,18 @@ func TestWidgetLifecycle(t *testing.T) {
 	exchange := map[string]string{"code": d["code"].(string)}
 	key := call("POST", "exchange", nil, "", exchange, 200)["key"].(string)
 	call("POST", "exchange", nil, "", exchange, 401)
+	// Only the same installation can recover a lost successful exchange response.
+	resumable := call("POST", "devices", parent, "", setup, 200)
+	retry := map[string]string{"code": resumable["code"].(string), "proof": "8f63042c-ebda-4a2d-b1ab-4839853d4c40"}
+	first := call("POST", "exchange", nil, "", retry, 200)["key"]
+	if second := call("POST", "exchange", nil, "", retry, 200)["key"]; first != second {
+		t.Fatal("recovery rotated key")
+	}
+	call("GET", "today", nil, first.(string), nil, 200)
+	call("POST", "exchange", nil, "", map[string]string{"code": retry["code"], "proof": "559dd1c4-5c0e-466d-ad1d-734d9dd76549"}, 401)
+	call("POST", "exchange", nil, "", map[string]string{"code": retry["code"]}, 401)
+	call("DELETE", "devices/"+resumable["id"].(string), parent, "", nil, 204)
+	call("POST", "exchange", nil, "", retry, 401)
 	call("GET", "today", nil, d["code"].(string), nil, 401)
 	at := time.Now().UTC().Add(20 * time.Minute)
 	for _, v := range []string{"family", "adults", "private"} {

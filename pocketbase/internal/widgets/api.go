@@ -7,6 +7,7 @@ import (
 	"encoding/base32"
 	"encoding/hex"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/router"
 )
 
 const collection = "widget_devices"
@@ -155,15 +157,39 @@ func lookup(app core.App, s string, paired bool) (*core.Record, error) {
 	}
 	return r, err
 }
+
+var proofFormat = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
 func exchange(e *core.RequestEvent) error {
-	var b struct{ Code string }
+	var b struct{ Code, Proof string }
 	if err := e.BindBody(&b); err != nil {
 		return e.BadRequestError("Проверьте код", nil)
 	}
+	code := strings.ToUpper(strings.TrimSpace(b.Code))
 	key := secret(32)
+	if b.Proof != "" {
+		b.Proof = strings.ToLower(b.Proof)
+		if !proofFormat.MatchString(b.Proof) {
+			return e.BadRequestError("Обновите скрипт FamilyTime", nil)
+		}
+		key = digest("familytime:widget:pair:v2:" + code + ":" + b.Proof)
+	}
 	err := e.App.RunInTransaction(func(tx core.App) error {
-		r, err := lookup(tx, strings.ToUpper(strings.TrimSpace(b.Code)), false)
+		r, err := lookup(tx, code, false)
 		if err != nil {
+			// A response can be lost after commit. Never reissue from a spent code
+			// alone, or recreate a revoked device; check membership on replay.
+			var denial *router.ApiError
+			if b.Proof != "" && errors.As(err, &denial) && denial.Status == 401 {
+				paired, retryErr := lookup(tx, key, true)
+				if retryErr != nil {
+					return retryErr
+				}
+				if time.Since(paired.GetDateTime("created").Time()) <= 10*time.Minute {
+					_, _, retryErr = profiles(tx, paired)
+					return retryErr
+				}
+			}
 			return err
 		}
 		if _, _, err := profiles(tx, r); err != nil {

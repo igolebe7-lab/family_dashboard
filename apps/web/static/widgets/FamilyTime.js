@@ -4,18 +4,41 @@ const today = origin + '/app/today'
 const prefix = 'familytime.widget.v1.'
 const cname = x => prefix + encodeURIComponent((x || '').trim().toLowerCase() || 'основной')
 const del = k => { if (Keychain.contains(k)) Keychain.remove(k) }
-async function request(path, key, code) {
+async function request(path, key, pairing) {
   const req = new Request(origin + '/api/familytime/widgets/' + path)
-  req.timeoutInterval = 10
+  req.timeoutInterval = pairing ? 25 : 10
   req.onRedirect = () => null
-  req.headers = code ? {'Content-Type':'application/json'} : {'X-Widget-Key':key}
-  if (code) { req.method = 'POST'; req.body = JSON.stringify({code}) }
+  req.headers = pairing ? {'Content-Type':'application/json'} : {'X-Widget-Key':key}
+  if (pairing) { req.method = 'POST'; req.body = JSON.stringify(pairing) }
   let body
   try { body = await req.loadString() }
   catch(e) { e.status=req.response?.statusCode; throw e }
   const status = req.response.statusCode
   if (status !== 200) { const e = new Error(status === 401 || status === 403 ? 'Код устарел или доступ отключён.' : 'Сервер временно недоступен.'); e.status = status; throw e }
   return JSON.parse(body)
+}
+function pending(k){
+  if(!Keychain.contains(k+'.pending'))return null
+  const saved=JSON.parse(Keychain.get(k+'.pending'))
+  if(saved.until>Date.now())return saved
+  del(k+'.pending');return null
+}
+async function finishPair(k,saved){
+  for(let n=0;n<2;n++){
+    let response
+    try {response=await request('exchange',null,{code:saved.code,proof:saved.proof})}
+    catch(e){
+      if(e.status>=400 && e.status<500){
+        if(e.status===401||e.status===403)del(k+'.pending')
+        throw e
+      }
+      if(n===0)continue
+      throw new Error('Сервер не ответил. Попытка сохранена: повторите запуск с тем же именем настройки, пока действует код.')
+    }
+    if(!response?.key)throw new Error('Не получен ключ подключения.')
+    del(k+'.cache');del(k+'.large');Keychain.set(k,response.key);del(k+'.pending')
+    return k
+  }
 }
 async function pair() {
   const a = new Alert(); a.title = 'Подключить FamilyTime'
@@ -25,9 +48,12 @@ async function pair() {
   if (await a.presentAlert() < 0) return null
   const code = a.textFieldValue(0).trim(), k = cname(a.textFieldValue(1))
   if (!code) throw new Error('В профиле FamilyTime нажмите «Получить код».')
-  const {key} = await request('exchange', null, code)
-  if (!key) throw new Error('Не получен ключ подключения.')
-  del(k+'.cache'); del(k+'.large'); Keychain.set(k,key); return k
+  let saved=pending(k)
+  if(!saved||saved.code!==code){
+    saved={code,proof:UUID.string().toLowerCase(),until:Date.now()+10*60000}
+    Keychain.set(k+'.pending',JSON.stringify(saved))
+  }
+  return await finishPair(k,saved)
 }
 const ink = Color.dynamic(new Color('#162C28'),new Color('#ECF5F0'))
 const muted = Color.dynamic(new Color('#4F6761'),new Color('#B0C7BF'))
@@ -165,6 +191,8 @@ if(config.runsInWidget) {
   const accessory=config.runsInAccessoryWidget || String(detected).startsWith('accessory')
   const family=accessory?'accessory':Script.name().trim()==='FamilyTime День'?'large':detected
   Script.setWidget(await render(cname(args.widgetParameter),family))
+} else if(Script.name().trim()==='FamilyTime День'&&Keychain.contains(cname(''))){
+  await (await render(cname(''),'large')).presentLarge()
 } else {
   try {
     const menu=new Alert();menu.title='FamilyTime';menu.message='Для предпросмотра используйте имя настройки уже работающего виджета.'
@@ -172,7 +200,11 @@ if(config.runsInWidget) {
     const choice=await menu.presentAlert()
     if(choice===0){
       const k=cname(menu.textFieldValue(0))
-      if(!Keychain.contains(k))throw new Error('Для этого имени нет ключа. Введите имя из поля Parameter работающего виджета.')
+      if(!Keychain.contains(k)){
+        const saved=pending(k)
+        if(saved)await finishPair(k,saved)
+        else throw new Error('Для этого имени нет ключа. Введите имя из поля Parameter работающего виджета.')
+      }
       await (await render(k,'large')).presentLarge()
     }else if(choice===1){const k=await pair();if(k)await (await render(k,'medium')).presentMedium()}
   }
