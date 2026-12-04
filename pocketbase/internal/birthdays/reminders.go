@@ -103,6 +103,11 @@ func canView(app core.App, annotation, member *core.Record) bool {
 	return false
 }
 
+// VisibleOn applies the same date and privacy rules in the widget and reminders.
+func VisibleOn(app core.App, annotation, viewer *core.Record, date string) bool {
+	return dateMatches(annotation, date) && canView(app, annotation, viewer)
+}
+
 // Rechecked by Web Push immediately before each attempt, including retries.
 func CanDeliver(app core.App, notice *core.Record, now time.Time) bool {
 	annotation, err := app.FindRecordById("day_annotations", notice.GetString("annotation"))
