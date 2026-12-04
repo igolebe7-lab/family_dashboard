@@ -94,20 +94,36 @@ async function render(k,family) {
   const w = new ListWidget(); w.setPadding(12,14,12,14)
   w.backgroundColor = Color.dynamic(new Color('#F2F7F1'),new Color('#192E28'))
   w.url=today; w.refreshAfterDate=new Date(Date.now()+15*60000)
-  const large=family==='large',cache=k+(large?'.large':'.cache')
+  const large=['large','extraLarge','extraLargePortrait'].includes(family),cache=k+(large?'.large':'.cache')
+  const usable=value=>large
+    ? !!value?.agenda?.date && ['current','next','attention'].every(field=>Array.isArray(value.agenda[field]))
+    : Array.isArray(value?.rows)
   let d,stale=false
   if (Keychain.contains(k)) {
-    try { d=await request(large?'today?size=large':'today',Keychain.get(k)); Keychain.set(cache,JSON.stringify(d)) }
+    try {
+      const live=await request(large?'today?size=large':'today',Keychain.get(k))
+      if(!usable(live))throw new Error('Неполная сводка')
+      d=live; Keychain.set(cache,JSON.stringify(d))
+    }
     catch(e) {
       if (e.status===401 || e.status===403) {del(k);del(k+'.cache');del(k+'.large')}
       else if (Keychain.contains(cache)) {
-        const cached=JSON.parse(Keychain.get(cache))
-        if (Date.parse(cached.validUntil)>Date.now() && Date.now()-Date.parse(cached.updated)<2*3600000) {d=cached;stale=true}
+        let cached
+        try {cached=JSON.parse(Keychain.get(cache))} catch {del(cache)}
+        if (usable(cached) && Date.parse(cached.validUntil)>Date.now() && Date.now()-Date.parse(cached.updated)<2*3600000) {d=cached;stale=true}
       }
     }
   }
   const small=family==='small',lock=String(family).startsWith('accessory')
-  if(large&&d?.agenda){drawDay(w,d,stale);return w}
+  if(large){
+    if(d){drawDay(w,d,stale);return w}
+    text(w,'День семьи',Font.boldSystemFont(21));w.addSpacer(8)
+    const connected=Keychain.contains(k)
+    text(w,connected?'Нет свежей сводки':'Подключение не найдено',Font.semiboldSystemFont(16),ink,2)
+    text(w,connected?'Проверьте сеть и откройте предпросмотр в Scriptable.':'Проверьте поле Parameter: оно должно совпадать с работающим виджетом.',Font.mediumSystemFont(13),muted,3)
+    if(!connected)w.url=origin+'/app/settings/widgets'
+    return w
+  }
   if(lock){text(w,d?.rows?.length?'Следующее · '+d.rows[0].clock:'FamilyTime',Font.mediumSystemFont(13));return w}
   const header=w.addStack()
   header.url=today
@@ -145,7 +161,10 @@ async function render(k,family) {
   return w
 }
 if(config.runsInWidget) {
-  Script.setWidget(await render(cname(args.widgetParameter),config.widgetFamily))
+  const detected=config.widgetFamily
+  const accessory=config.runsInAccessoryWidget || String(detected).startsWith('accessory')
+  const family=accessory?'accessory':Script.name().trim()==='FamilyTime День'?'large':detected
+  Script.setWidget(await render(cname(args.widgetParameter),family))
 } else {
   try {
     const menu=new Alert();menu.title='FamilyTime';menu.message='Для предпросмотра используйте имя настройки уже работающего виджета.'
