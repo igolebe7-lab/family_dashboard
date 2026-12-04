@@ -76,6 +76,28 @@ function drawDay(w,d,stale) {
   const stamp=new Date(a.date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
   text(w,stamp,Font.mediumSystemFont(12),muted).url=dayLink(a.date)
   const colors={green:'#44956F',blue:'#498ABB',lavender:'#9273BD',peach:'#CA7959',yellow:'#AD8939'}
+  const statuses={todo:'Нужно сделать',assigned:'Назначено',accepted:'Принято',in_progress:'В работе',done:'На проверке',rejected:'Нужно поправить',overdue:'Просрочено'}
+  function workLines(r) {
+    const v=r.work, progress=v.total?'Чек-лист: '+(v.done||0)+' из '+v.total:''
+    const priority={urgent:'Срочно',high:'Важно',low:'Низкий приоритет'}[v.priority]
+    const state=[priority,statuses[v.status]!==r.note&&statuses[v.status],progress].filter(Boolean).join(' · ')
+    const due=v.due?'Срок: '+v.due:''
+    const reminder=Number.isInteger(v.reminder)?(v.reminder===0?'Напомнить в срок':'Напомнить за '+v.reminder+' мин'):''
+    const reward=v.points?'После проверки: '+v.points+' '+(v.points%100>=11&&v.points%100<=14?'баллов':v.points%10===1?'балл':v.points%10>=2&&v.points%10<=4?'балла':'баллов'):''
+    return [
+      [state||'Дело',accent], [v.reason&&'Поправить: '+v.reason,ink], [due,muted],
+      [v.description,ink], ...((v.steps||[]).map(s=>['□  '+s,ink])),
+      [v.place&&'Место: '+v.place,muted], [reward||(v.approval&&'Нужна проверка родителя'),muted],
+      [reminder,muted], [v.assignees?.length>1&&v.assignees.join(', '),muted]
+    ].filter(x=>x[0])
+  }
+  const rows=[...a.attention,...a.current,...a.next], work=rows.filter(r=>r.work)
+  const lines=new Map(work.map(r=>[r,workLines(r)])), limits=new Map()
+  // Share the remaining height; a busy day still keeps every scheduled title.
+  let budget=Math.max(0,12-rows.length-(rows.length>4?rows.length-3:0)-(d.birthday||a.more||stale?1:0))
+  for(let n=0;budget>0&&work.some(r=>lines.get(r).length>n);n++){
+    for(const r of work)if(budget&&lines.get(r).length>n){limits.set(r,n+1);budget--}
+  }
   function section(label,rows,kind) {
     if(!rows.length)return
     w.addSpacer(7)
@@ -88,16 +110,28 @@ function drawDay(w,d,stale) {
     text(panel,label,Font.boldSystemFont(12),kind==='attention'?tone('#7D4F32','#EDBD97'):accent)
     for (const r of rows) {
       panel.addSpacer(3)
-      const line=panel.addStack();line.centerAlignContent();line.url=origin+r.href
-      const clock=glass&&r.endClock?r.clock+'–'+r.endClock:r.clock
+      const count=limits.get(r)||0
+      const card=count?panel.addStack():panel
+      if(count){
+        card.layoutVertically();card.url=origin+r.href;card.cornerRadius=9
+        card.backgroundColor=tone('#EAF3EC','#213F3D')
+        card.setPadding(rows.length>4?2:6,8,rows.length>4?2:6,8)
+      }
+      const line=card.addStack();line.centerAlignContent();line.url=origin+r.href
+      const clock=r.endClock?r.clock+'–'+r.endClock:r.clock
       text(line,kind==='attention'?r.note:clock,Font.semiboldSystemFont(12),muted);line.addSpacer(6)
-      text(line,r.title,Font.semiboldSystemFont(14))
+      text(line,r.title,Font.semiboldSystemFont(14),ink,rows.length<=3?2:1)
       line.addSpacer()
       if(r.name){
         line.addSpacer(4)
         const tint=/^#[0-9a-f]{6}$/i.test(r.tint||'')?r.tint:colors[r.color]||'#719382'
         text(line,'●',Font.systemFont(9),new Color(tint));line.addSpacer(3)
-        text(line,r.name,Font.mediumSystemFont(11),muted)
+        const names=r.work?.assignees
+        text(line,names?.length>1?names[0]+' +'+(names.length-1):r.name,Font.mediumSystemFont(11),muted)
+      }
+      for(const [label,color] of (lines.get(r)||[]).slice(0,count)){
+        card.addSpacer(2)
+        text(card,label,Font.mediumSystemFont(12),color,rows.length<=3&&label===r.work.description?2:1)
       }
     }
   }

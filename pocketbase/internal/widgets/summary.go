@@ -227,6 +227,11 @@ func summary(app core.App, actor, viewer *core.Record, personal bool, now time.T
 	result := map[string]any{"rows": rows, "label": label, "zone": zone, "clock": local.Format("15:04"), "validUntil": tomorrow, "updated": now, "untimed": untimed, "review": review, "allDay": allDay, "birthday": birth}
 	if large {
 		day.finish(tomorrow)
+		for _, group := range [][]dayRow{day.Current, day.Next, day.Attention} {
+			for j := range group {
+				group[j].addWork(loc, members)
+			}
+		}
 		result["agenda"] = day
 	}
 	return result, nil

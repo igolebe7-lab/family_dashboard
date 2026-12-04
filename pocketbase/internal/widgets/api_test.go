@@ -132,15 +132,18 @@ func TestWidgetLifecycle(t *testing.T) {
 		due := time.Now().UTC().AddDate(0, 0, -2)
 		i := save("items", map[string]any{"family": family.Id, "kind": "assignment", "created_by": owner.Id,
 			"assignees": []string{spec.assignee}, "category": "home", "priority": "high", "approval_required": true,
-			"visibility": "family", "due_at": due, "timezone": "Europe/Moscow", "title": spec.title})
+			"visibility": "family", "due_at": due, "timezone": "Europe/Moscow", "title": spec.title,
+			"description": "  Взять   список ", "location_text": "Дома",
+			"checklist_json": []map[string]string{{"id": "x", "title": "Первый"}, {"id": "y", "title": "Второй"}}})
 		found, err := app.FindRecordsByFilter("item_occurrences", "item='"+i.Id+"'", "", 1, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(found) == 0 {
-			save("item_occurrences", map[string]any{"family": family.Id, "item": i.Id, "kind": "assignment", "title_snapshot": spec.title, "category_snapshot": "home", "status": spec.status, "due_at": due})
+			save("item_occurrences", map[string]any{"family": family.Id, "item": i.Id, "kind": "assignment", "title_snapshot": spec.title, "category_snapshot": "home", "status": spec.status, "due_at": due, "checklist_done_json": []string{"x"}})
 		} else {
 			found[0].Set("status", spec.status)
+			found[0].Set("checklist_done_json", []string{"x"})
 			if err := app.Save(found[0]); err != nil {
 				t.Fatal(err)
 			}
@@ -150,6 +153,10 @@ func TestWidgetLifecycle(t *testing.T) {
 	tasks := childDay["attention"].([]any)
 	if len(tasks) != 1 || tasks[0].(map[string]any)["title"] != "Дело ребёнка" {
 		t.Fatal(childDay)
+	}
+	details, ok := tasks[0].(map[string]any)["work"].(map[string]any)
+	if !ok || details["description"] != "Взять список" || details["place"] != "Дома" || details["total"] != float64(2) || details["done"] != float64(1) || details["steps"].([]any)[0] != "Второй" {
+		t.Fatal(details)
 	}
 	parentDay, err := summary(app, owner, owner, false, time.Now(), true)
 	if err != nil {

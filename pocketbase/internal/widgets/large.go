@@ -3,6 +3,7 @@ package widgets
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -10,10 +11,84 @@ import (
 
 type dayRow struct {
 	entry
-	Tint            string `json:"tint,omitempty"`
-	Note            string `json:"note,omitempty"`
+	Tint            string       `json:"tint,omitempty"`
+	Note            string       `json:"note,omitempty"`
+	Work            *workDetails `json:"work,omitempty"`
+	occurrence      *core.Record
 	group, priority int
 }
+type workDetails struct {
+	Status      string   `json:"status"`
+	Priority    string   `json:"priority,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Place       string   `json:"place,omitempty"`
+	Due         string   `json:"due,omitempty"`
+	Reason      string   `json:"reason,omitempty"`
+	Total       int      `json:"total,omitempty"`
+	Done        int      `json:"done,omitempty"`
+	Steps       []string `json:"steps,omitempty"`
+	Approval    bool     `json:"approval,omitempty"`
+	Points      int      `json:"points,omitempty"`
+	Reminder    *int     `json:"reminder,omitempty"`
+	Assignees   []string `json:"assignees,omitempty"`
+}
+
+func excerpt(s string, limit int) string {
+	r := []rune(strings.Join(strings.Fields(s), " "))
+	if len(r) > limit {
+		return string(r[:limit-1]) + "…"
+	}
+	return string(r)
+}
+
+// Read details only for the selected visible rows, from the existing batch expansion.
+func (r *dayRow) addWork(loc *time.Location, members map[string]*core.Record) {
+	o := r.occurrence
+	if o == nil {
+		return
+	}
+	i := o.ExpandedOne("item")
+	w := &workDetails{Status: o.GetString("status"), Priority: i.GetString("priority"), Description: excerpt(i.GetString("description"), 160), Place: excerpt(i.GetString("location_text"), 60), Approval: i.GetBool("approval_required")}
+	if i.GetBool("reminder_enabled") {
+		minutes := i.GetInt("reminder_offset_minutes")
+		w.Reminder = &minutes
+	}
+	if w.Status == "rejected" {
+		w.Reason = excerpt(o.GetString("rejection_reason"), 100)
+	}
+	for _, id := range i.GetStringSlice("assignees") {
+		if m := members[id]; m != nil {
+			w.Assignees = append(w.Assignees, excerpt(m.GetString("display_name"), 32))
+			if w.Approval && slices.Contains([]string{"child", "teen"}, m.GetString("role")) {
+				w.Points = i.GetInt("points")
+			}
+		}
+	}
+	if due := o.GetDateTime("due_at").Time(); !due.IsZero() {
+		format := "02.01 · 15:04"
+		if o.GetBool("all_day") {
+			format = "02.01"
+		}
+		w.Due = due.In(loc).Format(format)
+	}
+	var steps []struct{ ID, Title string }
+	if i.UnmarshalJSONField("checklist_json", &steps) == nil {
+		checked := o.GetStringSlice("checklist_done_json")
+		for _, s := range steps {
+			if s.ID == "" || strings.TrimSpace(s.Title) == "" {
+				continue
+			}
+			w.Total++
+			if slices.Contains(checked, s.ID) {
+				w.Done++
+			} else if len(w.Steps) < 2 {
+				w.Steps = append(w.Steps, excerpt(s.Title, 64))
+			}
+		}
+	}
+	r.Work = w
+}
+
 type familyDay struct {
 	Date         string   `json:"date"`
 	Child        bool     `json:"child"`
@@ -39,6 +114,9 @@ func (d *familyDay) collect(o, i, m *core.Record, own, review bool, start, now t
 	loc := start.Location()
 	tomorrow := start.AddDate(0, 0, 1)
 	r := dayRow{entry: entry{Title: i.GetString("title"), Href: "/app/items/" + i.Id + "?occurrence=" + o.Id, at: at, Day: "Сегодня"}}
+	if i.GetString("kind") != "event" {
+		r.occurrence = o
+	}
 	if m != nil {
 		r.Name = m.GetString("display_name")
 		r.Color = m.GetString("color_key")
