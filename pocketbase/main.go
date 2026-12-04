@@ -4,6 +4,7 @@ import (
 	"familytime/backend/internal/birthdays"
 	"familytime/backend/internal/media"
 	"familytime/backend/internal/push"
+	"familytime/backend/internal/widgets"
 	"fmt"
 	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/pocketbase/pocketbase"
@@ -38,6 +39,7 @@ func main() {
 	}
 	birthdays.Register(app)
 	media.Register(app)
+	widgets.Register(app)
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}

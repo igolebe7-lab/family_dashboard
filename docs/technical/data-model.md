@@ -232,3 +232,9 @@ from `getString()` in JSVM, not tested as native arrays returned by `get()`.
 The new anchor is in the future; existing history is not regenerated under the
 new rule. Work and assignment recurrence editing is not exposed by this endpoint.
 Archive remains reversible and does not erase history.
+# Подключения виджетов
+
+`widget_devices` закрыта от публичного CRUD. Связи: семья, аккаунт, авторизующий участник, профиль отображения. На сервере хранится только SHA-256 случайного кода или ключа. Код (96 бит) действует 10 минут, одноразовый атомарный обмен выдаёт ключ чтения (256 бит) сроком на год. В профиле можно отозвать отдельное подключение; не более 20 на аккаунт. Истёкшие записи удаляются при выпуске нового кода.
+
+`/api/familytime/widgets/devices` управляется сессией пользователя; `/exchange` обменивает код, ключ передаётся только в заголовке `X-Widget-Key` при чтении `/today`. Ответы не кешируются HTTP-посредниками. Сводка проверяет текущие роли, активность и пересечение прав аккаунта и выбранного профиля. Использует сохранённые occurrences без запуска пересчёта серий.
+

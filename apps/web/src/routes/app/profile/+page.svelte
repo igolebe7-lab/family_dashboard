@@ -194,6 +194,7 @@
     </section>
 
     <ThemeSettings id="theme-mobile" />
+    <a class="button button--ghost" href="/app/settings/widgets">Виджеты iPhone</a>
     <form class="family-panel family-form profile-form" on:submit|preventDefault={submitProfile}>
       <h2>Данные профиля</h2>
       {#if profileError}<p class="family-message family-message--error">{profileError}</p>{/if}
@@ -316,6 +317,7 @@
     </form>
 
     <ThemeSettings id="theme-desktop" />
+    <a class="button button--ghost" href="/app/settings/widgets">Виджеты iPhone</a>
     <a class="button button--ghost" href="/app/settings/notifications">Уведомления и установка</a>
     <button class="profile-logout" type="button" on:click={handleLogout}>
       <LogOut size={18} strokeWidth={2.35} aria-hidden="true" />
