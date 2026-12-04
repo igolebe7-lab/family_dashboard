@@ -6,25 +6,38 @@ const script = readFileSync(new URL('../../../static/widgets/FamilyTime.js', imp
 const key = 'familytime.widget.v1.' + encodeURIComponent('основной');
 const row = { title: 'Рисование', name: 'Ева', clock: '17:00', day: 'Сегодня', href: '/app/items/i?occurrence=o' };
 const data = { rows: [row], label: 'Семья', updated: new Date().toISOString(), validUntil: new Date(Date.now()+3600000).toISOString(), clock: '16:40' };
+const full = {...data, agenda:{current:[{...row,clock:'15:00',endClock:'18:00'}],next:[{...row,day:'Завтра'}],
+  date:'2026-12-04', attention:[{...row,note:'На проверке',title:'Рюкзак'}], child:false,more:4,moreDate:'2026-12-05'}};
 async function widget(family: string, status = 200, cached = data) {
   const keys = new Map([[key,'opaque'],[key+'.cache',JSON.stringify(cached)]]);
-  const labels:string[] = [], stacks:Stack[] = [];
+  const labels:string[] = [], stacks:Stack[] = [],requests:string[]=[];
   class Stack {
     url = '';
     addStack(){ const s=new Stack();stacks.push(s);return s; }
     addText(s:string){labels.push(s);return {};}
-    centerAlignContent(){} setPadding(){} addSpacer(){}
+    centerAlignContent(){} layoutVertically(){} setPadding(){} addSpacer(){}
   }
   let root = new Stack();
   await runInNewContext('(async()=>{'+script+'})()', {
     config:{runsInWidget:true,widgetFamily:family},args:{}, Keychain:{contains:keys.has.bind(keys),get:keys.get.bind(keys),set:keys.set.bind(keys),remove:keys.delete.bind(keys)},
-    Request:class{response={statusCode:status};loadString(){return JSON.stringify(data);}},
+    Request:class{constructor(readonly url:string){requests.push(url)}response={statusCode:status};loadString(){return JSON.stringify(this.url.endsWith('size=large')?full:data);}},
+    LinearGradient:class{},
     ListWidget:Stack, Color:class{static dynamic(){return {};}},
     Font:{systemFont:()=>0,semiboldSystemFont:()=>0,mediumSystemFont:()=>0,boldSystemFont:()=>0},
     Script:{setWidget:(w:Stack)=>{root=w;},complete(){}}
   });
-  return {keys,labels,stacks,root};
+  return {keys,labels,stacks,root,requests};
 }
+it('uses the existing device, requests one expanded snapshot and keeps the compact cache intact',async()=>{
+  const w=await widget('large');
+  expect(w.requests).toEqual(['https://147.45.136.245/api/familytime/widgets/today?size=large']);
+  expect(w.keys.get(key)).toBe('opaque');
+  expect(JSON.parse(w.keys.get(key+'.cache')!)).toEqual(data);
+  expect(w.labels).toEqual(expect.arrayContaining(['День семьи','Сейчас','15:00–18:00','Завтра','Нужно внимание','На проверке','Рюкзак','Ещё 4 записи ›']));
+  expect(w.stacks.some(s=>s.url.endsWith('?occurrence=o'))).toBe(true);
+  expect((await widget('medium')).requests[0]).toMatch(/widgets\/today$/);
+  expect((await widget('large',503)).labels).not.toContain(row.title);
+});
 it('opens the actual occurrence in small and medium sizes', async()=>{
   expect((await widget('small')).root.url).toMatch(/occurrence=o$/);
   expect((await widget('medium')).stacks.some(s=>s.url.endsWith('occurrence=o'))).toBe(true);
