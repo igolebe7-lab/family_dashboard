@@ -8,8 +8,9 @@ const row = { title: 'Рисование', name: 'Ева', clock: '17:00', day: 
 const data = { rows: [row], label: 'Семья', updated: new Date().toISOString(), validUntil: new Date(Date.now()+3600000).toISOString(), clock: '16:40' };
 const full = {...data, agenda:{current:[{...row,clock:'15:00',endClock:'18:00'}],next:[{...row,day:'Завтра'}],
   date:'2026-12-04', attention:[{...row,note:'На проверке',title:'Рюкзак'}], child:false,more:4,moreDate:'2026-12-05'}};
-async function widget(family: string, status = 200, cached = data) {
+async function widget(family: string, status = 200, cached = data, expanded:unknown=full, prior?:typeof full) {
   const keys = new Map([[key,'opaque'],[key+'.cache',JSON.stringify(cached)]]);
+  if(prior)keys.set(key+'.large',JSON.stringify(prior));
   const labels:string[] = [], stacks:Stack[] = [],requests:string[]=[];
   class Stack {
     url = '';
@@ -20,7 +21,7 @@ async function widget(family: string, status = 200, cached = data) {
   let root = new Stack();
   await runInNewContext('(async()=>{'+script+'})()', {
     config:{runsInWidget:true,widgetFamily:family},args:{}, Keychain:{contains:keys.has.bind(keys),get:keys.get.bind(keys),set:keys.set.bind(keys),remove:keys.delete.bind(keys)},
-    Request:class{constructor(readonly url:string){requests.push(url)}response={statusCode:status};loadString(){return JSON.stringify(this.url.endsWith('size=large')?full:data);}},
+    Request:class{constructor(readonly url:string){requests.push(url)}response={statusCode:status};loadString(){return JSON.stringify(this.url.endsWith('size=large')?expanded:data);}},
     LinearGradient:class{},
     ListWidget:Stack, Color:class{static dynamic(){return {};}},
     Font:{systemFont:()=>0,semiboldSystemFont:()=>0,mediumSystemFont:()=>0,boldSystemFont:()=>0},
@@ -28,6 +29,16 @@ async function widget(family: string, status = 200, cached = data) {
   });
   return {keys,labels,stacks,root,requests};
 }
+it.each(['large','extraLarge','extraLargePortrait'])('never renders a compact timeline for %s on the Home Screen',async family=>{
+  const live=await widget(family);expect(live.labels).toContain('День семьи');
+  const missing=await widget(family,200,data,data);
+  expect(missing.labels).toContain('День семьи');expect(missing.labels).not.toContain(row.title);
+  const offline=await widget(family,503);
+  expect(offline.labels).toContain('День семьи');
+  const preserved=await widget(family,200,data,data,full);
+  expect(preserved.labels).toContain('Нужно внимание');expect(preserved.labels).toContain('Обновлено в 16:40');
+  expect(JSON.parse(preserved.keys.get(key+'.large')!)).toEqual(full);
+});
 it('uses the existing device, requests one expanded snapshot and keeps the compact cache intact',async()=>{
   const w=await widget('large');
   expect(w.requests).toEqual(['https://147.45.136.245/api/familytime/widgets/today?size=large']);
