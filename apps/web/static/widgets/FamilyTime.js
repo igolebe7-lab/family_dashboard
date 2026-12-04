@@ -186,12 +186,13 @@ async function render(k,family) {
   if(stale)text(w,'Обновлено в '+d.clock,Font.mediumSystemFont(11),muted)
   return w
 }
+const dayScript = /^familytime\s+день$/i.test(Script.name().trim())
 if(config.runsInWidget) {
   const detected=config.widgetFamily
   const accessory=config.runsInAccessoryWidget || String(detected).startsWith('accessory')
-  const family=accessory?'accessory':Script.name().trim()==='FamilyTime День'?'large':detected
+  const family=accessory?'accessory':dayScript?'large':detected
   Script.setWidget(await render(cname(args.widgetParameter),family))
-} else if(Script.name().trim()==='FamilyTime День'&&Keychain.contains(cname(''))){
+} else if(dayScript&&Keychain.contains(cname(''))){
   await (await render(cname(''),'large')).presentLarge()
 } else {
   try {
