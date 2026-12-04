@@ -188,7 +188,7 @@ func today(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	data, err := summary(e.App, actor, target, d.GetBool("personal"), time.Now())
+	data, err := summary(e.App, actor, target, d.GetBool("personal"), time.Now(), e.Request.URL.Query().Get("size") == "large")
 	if err != nil {
 		return err
 	}

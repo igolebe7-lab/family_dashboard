@@ -101,6 +101,52 @@ func TestWidgetLifecycle(t *testing.T) {
 	if len(rows) != 1 || rows[0].(map[string]any)["title"] != "family" {
 		t.Fatal(data)
 	}
+	if data["agenda"] != nil {
+		t.Fatal("compact contract changed")
+	}
+	large := call("GET", "today?size=large", nil, key, nil, 200)
+	agenda, ok := large["agenda"].(map[string]any)
+	if !ok || agenda["child"] != true {
+		t.Fatal("missing child agenda")
+	}
+	next := agenda["next"].([]any)
+	if len(next) != 1 || next[0].(map[string]any)["href"] != rows[0].(map[string]any)["href"] {
+		t.Fatal(agenda)
+	}
+	// A past assignment remains reviewable for its parent, never for a child.
+	for _, spec := range []struct{ title, assignee, status string }{
+		{"Подтвердить", child.Id, "done"}, {"Дело ребёнка", child.Id, "assigned"}, {"Чужое дело", other.Id, "assigned"},
+	} {
+		due := time.Now().UTC().AddDate(0, 0, -2)
+		i := save("items", map[string]any{"family": family.Id, "kind": "assignment", "created_by": owner.Id,
+			"assignees": []string{spec.assignee}, "category": "home", "priority": "high", "approval_required": true,
+			"visibility": "family", "due_at": due, "timezone": "Europe/Moscow", "title": spec.title})
+		found, err := app.FindRecordsByFilter("item_occurrences", "item='"+i.Id+"'", "", 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found) == 0 {
+			save("item_occurrences", map[string]any{"family": family.Id, "item": i.Id, "kind": "assignment", "title_snapshot": spec.title, "category_snapshot": "home", "status": spec.status, "due_at": due})
+		} else {
+			found[0].Set("status", spec.status)
+			if err := app.Save(found[0]); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	childDay := call("GET", "today?size=large", nil, key, nil, 200)["agenda"].(map[string]any)
+	tasks := childDay["attention"].([]any)
+	if len(tasks) != 1 || tasks[0].(map[string]any)["title"] != "Дело ребёнка" {
+		t.Fatal(childDay)
+	}
+	parentDay, err := summary(app, owner, owner, false, time.Now(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attention := parentDay["agenda"].(familyDay).Attention
+	if len(attention) != 2 || attention[0].Note != "На проверке" || attention[0].Title != "Подтвердить" || attention[1].Note != "Просрочено" {
+		t.Fatal(attention)
+	}
 	call("DELETE", "devices/"+d["id"].(string), outsider, "", nil, 404)
 	child.Set("active", false)
 	if err := app.Save(child); err != nil {

@@ -52,7 +52,7 @@ func visible(v, i *core.Record, members map[string]*core.Record) bool {
 	}
 	return false
 }
-func summary(app core.App, actor, viewer *core.Record, personal bool, now time.Time) (map[string]any, error) {
+func summary(app core.App, actor, viewer *core.Record, personal bool, now time.Time, large bool) (map[string]any, error) {
 	family := viewer.GetString("family")
 	user := viewer.GetString("user")
 	if user == "" {
@@ -84,6 +84,11 @@ func summary(app core.App, actor, viewer *core.Record, personal bool, now time.T
 	p := dbx.Params{"f": family, "s": canon(start), "e": canon(end)}
 	// Date ranges use the scheduled occurrence, never the series anchor. Page expansions avoid per-item queries.
 	filter := "family={:f} && status!='cancelled' && status!='approved' && status!='skipped' && ((start_at >= {:s} && start_at < {:e}) || (due_at >= {:s} && due_at < {:e}) || (start_at != '' && start_at < {:s} && end_at > {:s}) || (start_at='' && due_at='' && status!='done'))"
+	day := familyDay{Child: slices.Contains([]string{"child", "teen"}, viewer.GetString("role")), Date: start.Format(time.DateOnly)}
+	if large {
+		p["week"] = canon(now.AddDate(0, 0, 7))
+		filter = "(" + filter + ") || (family={:f} && (kind='task' || kind='assignment' || kind='routine') && item.archived=false && (status='done' && kind='assignment' && item.approval_required=true || status!='done' && status!='approved' && status!='cancelled' && status!='skipped' && ((due_at!='' && due_at<={:week}) || (due_at='' && start_at!='' && start_at<={:week}))))"
+	}
 	rows := []entry{}
 	untimed, review, allDay := 0, 0, 0
 	for offset := 0; ; offset += 100 {
@@ -111,6 +116,7 @@ func summary(app core.App, actor, viewer *core.Record, personal bool, now time.T
 			if personal && !slices.Contains(ids, viewer.Id) {
 				continue
 			}
+			needsReview := false
 			if o.GetString("status") == "done" {
 				if i.GetString("kind") == "assignment" && i.GetBool("approval_required") && slices.Contains([]string{"owner", "parent", "adult"}, viewer.GetString("role")) {
 					ok := i.GetString("created_by") == viewer.Id
@@ -121,8 +127,19 @@ func summary(app core.App, actor, viewer *core.Record, personal bool, now time.T
 					}
 					if ok {
 						review++
+						needsReview = true
 					}
 				}
+			}
+			if large {
+				memberID := ids[0]
+				if personal {
+					memberID = viewer.Id
+				}
+				day.collect(o, i, members[memberID], slices.Contains(ids, viewer.Id), needsReview, start, now)
+				continue
+			}
+			if o.GetString("status") == "done" {
 				continue
 			}
 			at := o.GetDateTime("start_at").Time()
@@ -198,6 +215,7 @@ func summary(app core.App, actor, viewer *core.Record, personal bool, now time.T
 			if birthdays.VisibleOn(app, a, viewer, date) && birthdays.VisibleOn(app, a, actor, date) {
 				prefix := []string{"Сегодня", "Завтра", "Через 2 дня", "Через 3 дня"}[offset]
 				birth = fmt.Sprintf("%s · %s", prefix, a.GetString("title"))
+				day.BirthdayDate = date
 				break
 			}
 		}
@@ -206,5 +224,10 @@ func summary(app core.App, actor, viewer *core.Record, personal bool, now time.T
 	if personal {
 		label = viewer.GetString("display_name")
 	}
-	return map[string]any{"rows": rows, "label": label, "zone": zone, "clock": local.Format("15:04"), "validUntil": tomorrow, "updated": now, "untimed": untimed, "review": review, "allDay": allDay, "birthday": birth}, nil
+	result := map[string]any{"rows": rows, "label": label, "zone": zone, "clock": local.Format("15:04"), "validUntil": tomorrow, "updated": now, "untimed": untimed, "review": review, "allDay": allDay, "birthday": birth}
+	if large {
+		day.finish(tomorrow)
+		result["agenda"] = day
+	}
+	return result, nil
 }

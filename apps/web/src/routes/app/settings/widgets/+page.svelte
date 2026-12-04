@@ -46,11 +46,12 @@
     <h2>1. Добавьте скрипт</h2>
     <p>В Scriptable нажмите «+», вставьте скрипт и назовите его FamilyTime.</p>
     <div><button class="button button--ghost" disabled={!source} on:click={()=>copy(source)}>Скопировать скрипт</button> <a href="/widgets/FamilyTime.js" target="_blank" rel="noreferrer">Открыть файл</a></div>
+    <details><summary>Обновить работающий виджет без нового кода</summary><p>Замените текст в существующем скрипте FamilyTime. Нажмите ▶ и выберите «Посмотреть „День семьи“». Для большого виджета на экране «Домой» выберите тот же скрипт и то же значение Parameter, что у работающего. Новый код не нужен.</p></details>
     <h2>2. Подключите расписание</h2>
     <label>Расписание<select bind:value={selection}><option value="">Вся семья</option>{#each profiles as m}<option value={m.id}>{m.displayName}</option>{/each}</select></label>
     <button class="button button--primary" disabled={!own || busy} on:click={()=>change()}>Получить код</button>
     {#if code}<p>Код на 10 минут: <strong>{code}</strong></p><button class="button button--ghost" on:click={()=>copy(code)}>Скопировать код</button>{/if}
-    <p>Запустите FamilyTime в Scriptable, вставьте код и оставьте имя «Основной». На экране «Домой» добавьте маленький или средний виджет Scriptable и выберите скрипт FamilyTime.</p>
+    <p>При первом подключении запустите FamilyTime в Scriptable, нажмите «Подключить расписание» и вставьте код. Оставьте имя «Основной». На экране «Домой» добавьте виджет Scriptable нужного размера и выберите скрипт FamilyTime.</p>
     <details><summary>Второе расписание на том же iPhone</summary><p>Получите новый код для нужного профиля. При запуске скрипта укажите другое имя, например «Ева». У второго виджета откройте «Изменить виджет» и введите это имя в поле Parameter.</p></details>
     <h2>Подключения</h2>
     {#each devices as d (d.id)}

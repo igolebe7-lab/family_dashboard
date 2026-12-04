@@ -27,7 +27,7 @@ async function pair() {
   if (!code) throw new Error('В профиле FamilyTime нажмите «Получить код».')
   const {key} = await request('exchange', null, code)
   if (!key) throw new Error('Не получен ключ подключения.')
-  del(k+'.cache'); Keychain.set(k,key); return k
+  del(k+'.cache'); del(k+'.large'); Keychain.set(k,key); return k
 }
 const ink = Color.dynamic(new Color('#162C28'),new Color('#ECF5F0'))
 const muted = Color.dynamic(new Color('#4F6761'),new Color('#B0C7BF'))
@@ -35,22 +35,79 @@ const accent = Color.dynamic(new Color('#246750'),new Color('#9ADEBD'))
 function text(parent,s,font,color=ink,lines=1) {
   const t = parent.addText(s); t.font=font; t.textColor=color; t.lineLimit=lines; t.minimumScaleFactor=0.85; return t
 }
+function drawDay(w,d,stale) {
+  const tone=(light,dark)=>Color.dynamic(new Color(light),new Color(dark))
+  const gradient=new LinearGradient()
+  gradient.colors=[tone('#FCFDFA','#243E4A'),tone('#F1F4ED','#081D27'),tone('#EAE7EF','#27273C')]
+  gradient.locations=[0,.58,1];w.backgroundGradient=gradient
+  const a=d.agenda
+  const dayLink=date=>today+'?date='+date+'&view=day'
+  const title=w.addStack();title.centerAlignContent();title.url=dayLink(a.date)
+  text(title,'День семьи',Font.boldSystemFont(21));title.addSpacer()
+  const badge=title.addStack();badge.cornerRadius=9;badge.setPadding(3,7,3,7)
+  badge.backgroundColor=tone('#DFEDE3','#25483F')
+  text(badge,d.label==='Семья'?'FamilyTime':d.label,Font.semiboldSystemFont(11),accent)
+  const stamp=new Date(a.date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
+  text(w,stamp,Font.mediumSystemFont(12),muted).url=dayLink(a.date)
+  const colors={green:'#44956F',blue:'#498ABB',lavender:'#9273BD',peach:'#CA7959',yellow:'#AD8939'}
+  function section(label,rows,kind) {
+    if(!rows.length)return
+    w.addSpacer(7)
+    const glass=kind==='current'
+    const panel=glass?w.addStack():w
+    if(glass){
+      panel.layoutVertically();panel.backgroundColor=tone('#FAFCF9','#233F4D');panel.cornerRadius=12
+      panel.borderWidth=.8;panel.borderColor=tone('#DBE5DB','#56717D');panel.setPadding(5,9,5,9)
+    }
+    text(panel,label,Font.boldSystemFont(12),kind==='attention'?tone('#7D4F32','#EDBD97'):accent)
+    for (const r of rows) {
+      panel.addSpacer(3)
+      const line=panel.addStack();line.centerAlignContent();line.url=origin+r.href
+      const clock=glass&&r.endClock?r.clock+'–'+r.endClock:r.clock
+      text(line,kind==='attention'?r.note:clock,Font.semiboldSystemFont(12),muted);line.addSpacer(6)
+      text(line,r.title,Font.semiboldSystemFont(14))
+      line.addSpacer()
+      if(r.name){
+        line.addSpacer(4)
+        const tint=/^#[0-9a-f]{6}$/i.test(r.tint||'')?r.tint:colors[r.color]||'#719382'
+        text(line,'●',Font.systemFont(9),new Color(tint));line.addSpacer(3)
+        text(line,r.name,Font.mediumSystemFont(11),muted)
+      }
+    }
+  }
+  section('Сейчас',a.current,'current')
+  section(a.next[0]?.day==='Завтра'?'Завтра':'Дальше сегодня',a.next,'next')
+  section(a.child?'Мои дела':'Нужно внимание',a.attention,'attention')
+  if(!a.current.length&&!a.next.length&&!a.attention.length){
+    w.addSpacer();text(w,'Свободный день',Font.boldSystemFont(20))
+    text(w,'Ближайших записей нет',Font.mediumSystemFont(13),muted)
+  }
+  w.addSpacer()
+  if(d.birthday)text(w,d.birthday,Font.semiboldSystemFont(12),accent).url=dayLink(a.birthdayDate)
+  else if(a.more){
+    const n=a.more,word=n%100>=11&&n%100<=14?'записей':n%10===1?'запись':n%10>=2&&n%10<=4?'записи':'записей'
+    text(w,'Ещё '+n+' '+word+' ›',Font.semiboldSystemFont(12),accent).url=dayLink(a.moreDate)
+  }
+  if(stale)text(w,'Обновлено в '+d.clock,Font.mediumSystemFont(11),muted)
+}
 async function render(k,family) {
   const w = new ListWidget(); w.setPadding(12,14,12,14)
   w.backgroundColor = Color.dynamic(new Color('#F2F7F1'),new Color('#192E28'))
   w.url=today; w.refreshAfterDate=new Date(Date.now()+15*60000)
+  const large=family==='large',cache=k+(large?'.large':'.cache')
   let d,stale=false
   if (Keychain.contains(k)) {
-    try { d=await request('today',Keychain.get(k)); Keychain.set(k+'.cache',JSON.stringify(d)) }
+    try { d=await request(large?'today?size=large':'today',Keychain.get(k)); Keychain.set(cache,JSON.stringify(d)) }
     catch(e) {
-      if (e.status===401 || e.status===403) {del(k);del(k+'.cache')}
-      else if (Keychain.contains(k+'.cache')) {
-        const cached=JSON.parse(Keychain.get(k+'.cache'))
+      if (e.status===401 || e.status===403) {del(k);del(k+'.cache');del(k+'.large')}
+      else if (Keychain.contains(cache)) {
+        const cached=JSON.parse(Keychain.get(cache))
         if (Date.parse(cached.validUntil)>Date.now() && Date.now()-Date.parse(cached.updated)<2*3600000) {d=cached;stale=true}
       }
     }
   }
   const small=family==='small',lock=String(family).startsWith('accessory')
+  if(large&&d?.agenda){drawDay(w,d,stale);return w}
   if(lock){text(w,d?.rows?.length?'Следующее · '+d.rows[0].clock:'FamilyTime',Font.mediumSystemFont(13));return w}
   const header=w.addStack()
   header.url=today
@@ -90,7 +147,16 @@ async function render(k,family) {
 if(config.runsInWidget) {
   Script.setWidget(await render(cname(args.widgetParameter),config.widgetFamily))
 } else {
-  try {const k=await pair(); if(k) await (await render(k,'medium')).presentMedium()}
+  try {
+    const menu=new Alert();menu.title='FamilyTime';menu.message='Для предпросмотра используйте имя настройки уже работающего виджета.'
+    menu.addTextField('Имя настройки','Основной');menu.addAction('Посмотреть «День семьи»');menu.addAction('Подключить расписание');menu.addCancelAction('Отмена')
+    const choice=await menu.presentAlert()
+    if(choice===0){
+      const k=cname(menu.textFieldValue(0))
+      if(!Keychain.contains(k))throw new Error('Для этого имени нет ключа. Введите имя из поля Parameter работающего виджета.')
+      await (await render(k,'large')).presentLarge()
+    }else if(choice===1){const k=await pair();if(k)await (await render(k,'medium')).presentMedium()}
+  }
   catch(e){const a=new Alert();a.title='Не удалось подключить';a.message=e.message;a.addAction('Закрыть');await a.presentAlert()}
 }
 Script.complete()
