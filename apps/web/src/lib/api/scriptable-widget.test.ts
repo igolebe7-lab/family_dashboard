@@ -8,6 +8,20 @@ const row = { title: 'Рисование', name: 'Ева', clock: '17:00', day: 
 const data = { rows: [row], label: 'Семья', updated: new Date().toISOString(), validUntil: new Date(Date.now()+3600000).toISOString(), clock: '16:40' };
 const full = {...data, agenda:{current:[{...row,clock:'15:00',endClock:'18:00'}],next:[{...row,day:'Завтра'}],
   date:'2026-12-04', attention:[{...row,note:'На проверке',title:'Рюкзак'}], child:false,more:4,moreDate:'2026-12-05'}};
+it('shows actionable work details on the home screen and links the card to its occurrence',async()=>{
+  const task={...row,title:'Подготовить рыбу',work:{status:'assigned',priority:'high',description:'К ужину',place:'Кухня',total:3,done:1,steps:['Разморозить','Приправить'],assignees:['Ева'],approval:true,points:5}};
+  const w=await widget('large',200,data,{...full,agenda:{...full.agenda,next:[task],attention:[],more:0}});
+  const content=w.labels.join(' ');
+  for(const s of ['Подготовить рыбу','Важно','К ужину','Кухня','Чек-лист: 1 из 3','Разморозить','Приправить','5 балл'])expect(content).toContain(s);
+  expect(w.stacks.some(s=>s.url.endsWith(task.href))).toBe(true);
+});
+it('preserves every title and trims detail on a full day',async()=>{
+  const rows=Array.from({length:7},(_,i)=>({...row,title:'Дело '+i,href:'/app/items/'+i,note:'Важно',
+    work:{status:'assigned',description:'Длинное описание '.repeat(8),steps:['Первый шаг','Второй шаг']}}));
+  const w=await widget('large',200,data,{...full,agenda:{...full.agenda,current:rows.slice(0,2),next:rows.slice(2,5),attention:rows.slice(5)}});
+  for(const r of rows)expect(w.labels.filter(label=>label===r.title)).toHaveLength(1);
+  expect(w.labels).not.toContain('Второй шаг');expect(w.labels).toContain('Ещё 4 записи ›');
+});
 async function widget(family: string, status = 200, cached = data, expanded:unknown=full, prior?:typeof full, name='FamilyTime',accessory=false,runsInWidget=true) {
   const keys = new Map([[key,'opaque'],[key+'.cache',JSON.stringify(cached)]]);
   if(prior)keys.set(key+'.large',JSON.stringify(prior));
