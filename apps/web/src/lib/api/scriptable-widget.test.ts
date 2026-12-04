@@ -8,7 +8,7 @@ const row = { title: 'Рисование', name: 'Ева', clock: '17:00', day: 
 const data = { rows: [row], label: 'Семья', updated: new Date().toISOString(), validUntil: new Date(Date.now()+3600000).toISOString(), clock: '16:40' };
 const full = {...data, agenda:{current:[{...row,clock:'15:00',endClock:'18:00'}],next:[{...row,day:'Завтра'}],
   date:'2026-12-04', attention:[{...row,note:'На проверке',title:'Рюкзак'}], child:false,more:4,moreDate:'2026-12-05'}};
-async function widget(family: string, status = 200, cached = data, expanded:unknown=full, prior?:typeof full, name='FamilyTime',accessory=false) {
+async function widget(family: string, status = 200, cached = data, expanded:unknown=full, prior?:typeof full, name='FamilyTime',accessory=false,runsInWidget=true) {
   const keys = new Map([[key,'opaque'],[key+'.cache',JSON.stringify(cached)]]);
   if(prior)keys.set(key+'.large',JSON.stringify(prior));
   const labels:string[] = [], stacks:Stack[] = [],requests:string[]=[];
@@ -16,11 +16,11 @@ async function widget(family: string, status = 200, cached = data, expanded:unkn
     url = '';
     addStack(){ const s=new Stack();stacks.push(s);return s; }
     addText(s:string){labels.push(s);return {};}
-    centerAlignContent(){} layoutVertically(){} setPadding(){} addSpacer(){}
+    centerAlignContent(){} layoutVertically(){} setPadding(){} addSpacer(){} presentLarge(){root=this;}
   }
   let root = new Stack();
   await runInNewContext('(async()=>{'+script+'})()', {
-    config:{runsInWidget:true,widgetFamily:family,runsInAccessoryWidget:accessory},args:{}, Keychain:{contains:keys.has.bind(keys),get:keys.get.bind(keys),set:keys.set.bind(keys),remove:keys.delete.bind(keys)},
+    config:{runsInWidget,widgetFamily:family,runsInAccessoryWidget:accessory},args:{}, Keychain:{contains:keys.has.bind(keys),get:keys.get.bind(keys),set:keys.set.bind(keys),remove:keys.delete.bind(keys)},
     Request:class{constructor(readonly url:string){requests.push(url)}response={statusCode:status};loadString(){return JSON.stringify(this.url.endsWith('size=large')?expanded:data);}},
     LinearGradient:class{},
     ListWidget:Stack, Color:class{static dynamic(){return {};}},
@@ -29,6 +29,22 @@ async function widget(family: string, status = 200, cached = data, expanded:unkn
   });
   return {keys,labels,stacks,root,requests};
 }
+it('opens an installed day preview without a pairing prompt or exchange',async()=>{
+  const w=await widget('large',200,data,full,undefined,'FamilyTime День',false,false);
+  expect(w.labels).toContain('День семьи');expect(w.requests).toEqual(['https://147.45.136.245/api/familytime/widgets/today?size=large']);
+});
+it('persists proof before exchange and reuses it if the reply was lost',async()=>{
+  const keys=new Map([[key,'existing']]);const bodies:string[]=[];
+  const saved={code:'TEST',proof:'8f63042c-ebda-4a2d-b1ab-4839853d4c40',until:Date.now()+60000};
+  keys.set(key+'.pending',JSON.stringify(saved));
+  const ctx={k:key,saved,Keychain:{contains:keys.has.bind(keys),get:keys.get.bind(keys),set:keys.set.bind(keys),remove:keys.delete.bind(keys)},
+    Request:class{body='';response={statusCode:200};loadString(){bodies.push(this.body);if(bodies.length<=2)throw new Error('timeout');return '{"key":"paired"}';}}};
+  const run=()=>runInNewContext('(async()=>{'+script.split('const ink =')[0]+';return finishPair(k,pending(k))})()',ctx);
+  await expect(run()).rejects.toThrow('Попытка сохранена');
+  expect(keys.get(key)).toBe('existing');expect(keys.has(key+'.pending')).toBe(true);
+  await run();expect(keys.get(key)).toBe('paired');expect(keys.has(key+'.pending')).toBe(false);
+  expect(bodies).toHaveLength(3);expect(new Set(bodies).size).toBe(1);
+});
 it('allows a named day script without exposing titles on the Lock Screen',async()=>{
   expect((await widget('medium',200,data,full,undefined,'FamilyTime День')).labels).toContain('День семьи');
   for(const [f,accessory] of [['accessoryRectangular',false],['',true]] as const){
