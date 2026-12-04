@@ -29,8 +29,8 @@ async function widget(family: string, status = 200, cached = data, expanded:unkn
   });
   return {keys,labels,stacks,root,requests};
 }
-it('opens an installed day preview without a pairing prompt or exchange',async()=>{
-  const w=await widget('large',200,data,full,undefined,'FamilyTime День',false,false);
+it.each(['FamilyTime День','FamilyTime день'])('opens %s preview without a pairing prompt or exchange',async name=>{
+  const w=await widget('large',200,data,full,undefined,name,false,false);
   expect(w.labels).toContain('День семьи');expect(w.requests).toEqual(['https://147.45.136.245/api/familytime/widgets/today?size=large']);
 });
 it('persists proof before exchange and reuses it if the reply was lost',async()=>{
@@ -45,10 +45,10 @@ it('persists proof before exchange and reuses it if the reply was lost',async()=
   await run();expect(keys.get(key)).toBe('paired');expect(keys.has(key+'.pending')).toBe(false);
   expect(bodies).toHaveLength(3);expect(new Set(bodies).size).toBe(1);
 });
-it('allows a named day script without exposing titles on the Lock Screen',async()=>{
-  expect((await widget('medium',200,data,full,undefined,'FamilyTime День')).labels).toContain('День семьи');
+it.each(['FamilyTime День','FamilyTime день'])('renders %s without exposing titles on the Lock Screen',async name=>{
+  expect((await widget('medium',200,data,full,undefined,name)).labels).toContain('День семьи');
   for(const [f,accessory] of [['accessoryRectangular',false],['',true]] as const){
-    const w=await widget(f,200,data,full,undefined,'FamilyTime День',accessory);
+    const w=await widget(f,200,data,full,undefined,name,accessory);
     expect(w.labels).toEqual(['Следующее · 17:00']);expect(w.requests[0]).toMatch(/widgets\/today$/);
   }
 });
