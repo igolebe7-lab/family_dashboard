@@ -27,7 +27,7 @@ def main():
     for name in ('mac_backup.py', 'monitor.py'):
         shutil.copyfile(Path(__file__).with_name(name), root / name)
     config = {'backup_dir': str(root / 'archives'), 'ssh_key': str(key), 'known_hosts': str(root / 'known_hosts'),
-              'host': 'familytime-backup@147.45.136.245', 'age': age, 'recipient': recipient}
+              'host': 'familytime-backup@91.210.106.39', 'age': age, 'recipient': recipient}
     (root / 'config.json').write_text(json.dumps(config, indent=2))
     agent = Path.home() / 'Library/LaunchAgents/com.familytime.backup.plist'
     agent.parent.mkdir(parents=True, exist_ok=True)

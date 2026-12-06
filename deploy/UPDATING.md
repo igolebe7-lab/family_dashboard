@@ -3,7 +3,7 @@
 Основной процесс теперь — [полный GitHub Actions CI/CD](GITHUB.md).
 Ниже сохранён ручной UI-only способ как дополнительный инструмент.
 
-Для текущего VPS: `147.45.136.245`. Доступен ручной сценарий через терминал.
+Текущий VPS HOSTKEY: `91.210.106.39`. Для ручной публикации нужен административный SSH-доступ. [Сведения о переносе](README.md#hostkey-после-переноса-6-декабря-2026-года).
 Сборка выполняется на компьютере; сервер получает готовые файлы. Пароль SSH
 вводится по запросу, не хранится в скриптах. Предпочтителен отдельный SSH-ключ.
 
@@ -35,14 +35,14 @@ Hooks/миграции сверяются при сборке, а весь backe
 ## 2. Загрузить пакет
 
 ```bash
-ssh root@147.45.136.245 'mkdir -p /root/familytime-upload'
-scp dist/familytime-YYYYMMDDTHHMMSS.tar.gz deploy/update-ui.sh root@147.45.136.245:/root/familytime-upload/
+ssh root@91.210.106.39 'mkdir -p /root/familytime-upload'
+scp dist/familytime-YYYYMMDDTHHMMSS.tar.gz deploy/update-ui.sh root@91.210.106.39:/root/familytime-upload/
 ```
 
 ## 3. Применить обновление интерфейса
 
 ```bash
-ssh root@147.45.136.245
+ssh root@91.210.106.39
 bash /root/familytime-upload/update-ui.sh /root/familytime-upload/familytime-YYYYMMDDTHHMMSS.tar.gz
 ```
 
@@ -63,9 +63,8 @@ bash /root/familytime-upload/update-ui.sh /root/familytime-upload/familytime-YYY
 
 ```bash
 readlink -f /opt/familytime/current
-systemctl is-active familytime-pocketbase familytime-caddy wg-quick@wg0
-docker inspect --format '{{.State.StartedAt}} restarts={{.RestartCount}}' amnezia-awg2
-curl --fail https://147.45.136.245/api/health
+systemctl is-active familytime-pocketbase familytime-caddy
+curl --fail https://91.210.106.39/api/health
 journalctl -u familytime-pocketbase --since '10 minutes ago' --no-pager
 ```
 
@@ -95,6 +94,5 @@ exit
 После миграции простой откат ссылки небезопасен: используется `restore.sh` с
 точным архивом базы и релиза. Подробности в [README](README.md).
 
-В дальнейшем эти шаги можно запускать из CI с ручным подтверждением deployment.
-Сейчас CI-публикация не настроена. Автоматический deploy каждого push не включён.
+GitHub публикует релиз после слияния в main; для изменений миграций требуется отдельное подтверждение.
 Firewall, маршруты, Docker-сети, системные обновления и VPN не входят в процесс.

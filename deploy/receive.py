@@ -156,7 +156,7 @@ def activate(target, old, commit):
     MARKER.chmod(0o644)
     try:
         try:
-            urllib.request.urlopen('https://147.45.136.245/api/health', timeout=10)
+            urllib.request.urlopen('https://91.210.106.39/api/health', timeout=10)
             raise RuntimeError('Maintenance gate is not active')
         except urllib.error.HTTPError as error:
             if error.code != 503:

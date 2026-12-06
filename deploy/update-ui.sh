@@ -19,7 +19,7 @@ sha256sum --check --quiet SHA256SUMS
 diff -qr "$old/backend" "$target/backend"
 cp -an "$old/web/_app/immutable/." "$target/web/_app/immutable/"
 chmod -R a+rX "$target"
-bash "$old/deploy/backup.sh"
+bash /usr/local/lib/familytime/backup.sh
 ready=0
 for ((attempt=0; attempt<30; attempt++)); do
   if curl --fail --silent --max-time 2 http://127.0.0.1:8090/api/health >/dev/null; then ready=1; break; fi
@@ -46,7 +46,7 @@ ln -s "$target" "$next"
 mv -Tf "$next" /opt/familytime/current
 switched=1
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8090/api/health
-curl --fail --silent --show-error --max-time 15 https://147.45.136.245/app/today >/dev/null
+curl --fail --silent --show-error --max-time 15 https://91.210.106.39/app/today >/dev/null
 echo "Active: $target"
 echo "Previous: $old"
 echo 'UI-only update. VPN, Caddy configuration and database schema unchanged.'

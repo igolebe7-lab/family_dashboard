@@ -1,4 +1,14 @@
-# Размещение FamilyTime по IP (Stage 14.4)
+# Размещение FamilyTime
+
+## HOSTKEY после переноса 6 декабря 2026 года
+
+FamilyTime работает на VPS HOSTKEY №3013, Ubuntu 24.04, IP `91.210.106.39`. Проверены [экран «Сегодня»](https://91.210.106.39/app/today), [PocketBase health](https://91.210.106.39/api/health) и [скрипт виджета](https://91.210.106.39/widgets/FamilyTime.js). При смене адреса заново откройте сайт или установите PWA с нового адреса. В Scriptable обновите копии, которые ещё обращаются к прежнему IP.
+
+Код размещён в `/opt/familytime/current`, данные PocketBase в `/var/lib/familytime/pb_data`. Службы `familytime-caddy` и `familytime-pocketbase` запущены, таймеры `familytime-backup.timer` и `familytime-prune.timer` активны. На HOSTKEY сертификаты выпускает и продлевает Caddy через ACME.
+
+Целевой адрес для `.github/workflows/deploy.yml` и `deploy/update-ui.sh` — `91.210.106.39`. Перед следующей выкладкой проверьте SSH-ключ хоста и доступ пользователя выкладки. Сквозная автоматическая выкладка на HOSTKEY пока не подтверждена. Ручные команды Certbot ниже относятся к прежней схеме TLS.
+
+## Исходное размещение на Timeweb (Stage 14.4–14.5)
 
 Stage 14.1-14.4 выполнялись только локально. Stage 14.5 размещён 2026-09-14
 после отдельного разрешения владельца и подтверждения ручного backup.

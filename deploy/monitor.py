@@ -7,7 +7,7 @@ import ssl
 import time
 import urllib.request
 
-HOST = '147.45.136.245'
+HOST = '91.210.106.39'
 
 
 def certificate_problem(start, end, now):
