@@ -45,7 +45,7 @@ async function widget(family: string, status = 200, cached = data, expanded:unkn
 }
 it.each(['FamilyTime День','FamilyTime день'])('opens %s preview without a pairing prompt or exchange',async name=>{
   const w=await widget('large',200,data,full,undefined,name,false,false);
-  expect(w.labels).toContain('День семьи');expect(w.requests).toEqual(['https://147.45.136.245/api/familytime/widgets/today?size=large']);
+  expect(w.labels).toContain('День семьи');expect(w.requests).toEqual(['https://91.210.106.39/api/familytime/widgets/today?size=large']);
 });
 it('persists proof before exchange and reuses it if the reply was lost',async()=>{
   const keys=new Map([[key,'existing']]);const bodies:string[]=[];
@@ -78,7 +78,7 @@ it.each(['large','extraLarge','extraLargePortrait'])('never renders a compact ti
 });
 it('uses the existing device, requests one expanded snapshot and keeps the compact cache intact',async()=>{
   const w=await widget('large');
-  expect(w.requests).toEqual(['https://147.45.136.245/api/familytime/widgets/today?size=large']);
+  expect(w.requests).toEqual(['https://91.210.106.39/api/familytime/widgets/today?size=large']);
   expect(w.keys.get(key)).toBe('opaque');
   expect(JSON.parse(w.keys.get(key+'.cache')!)).toEqual(data);
   expect(w.labels).toEqual(expect.arrayContaining(['День семьи','Сейчас','15:00–18:00','Завтра','Нужно внимание','На проверке','Рюкзак','Ещё 4 записи ›']));

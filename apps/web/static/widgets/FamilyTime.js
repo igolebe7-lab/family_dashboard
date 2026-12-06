@@ -1,5 +1,5 @@
 // FamilyTime for Scriptable. No account password or secret belongs in this file.
-const origin = 'https://147.45.136.245'
+const origin = 'https://91.210.106.39'
 const today = origin + '/app/today'
 const prefix = 'familytime.widget.v1.'
 const cname = x => prefix + encodeURIComponent((x || '').trim().toLowerCase() || 'основной')
