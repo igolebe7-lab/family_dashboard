@@ -77,11 +77,10 @@
   let inspectorRequest = 0;
 
   $: selectedYear = $dayAnnotationsStore.selectedYear;
-  $: loadedCalendarAnnotations = mergeDayAnnotations(
+  $: calendarAnnotations = mergeDayAnnotations(
     $dayAnnotationsStore.projectedAnnotations,
     publicHolidayAnnotations
   );
-  $: calendarAnnotations = loadedCalendarAnnotations;
   $: yearModel = createYearCalendarViewModel(selectedYear, calendarAnnotations);
   $: selectedDay = selectedDateKey ? yearModel.daysByDate.get(selectedDateKey) : undefined;
   $: selectedTodayHref = selectedDay

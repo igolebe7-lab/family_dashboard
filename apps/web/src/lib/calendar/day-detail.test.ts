@@ -48,6 +48,12 @@ const day: YearCalendarDay = {
 };
 
 describe('createDayDetailViewModel', () => {
+  it.each([[11, '11 особых дат'], [21, '21 особая дата'], [22, '22 особые даты']] as const)(
+    'formats %i special dates', (count, label) => {
+      const annotations = Array.from({ length: count }, () => day.annotations[0]);
+      expect(createDayDetailViewModel({ ...day, annotations }).subtitle).toBe(label);
+    }
+  );
   it('uses the viewed year for annual special dates', () => {
     const annotations = [{ ...day.annotations[1], recurrence: 'yearly' as const, originDate: '2010-06-18' }];
     expect(createDayDetailViewModel({ ...day, annotations }).items[0].meta).toBe('В этом году 16 лет');

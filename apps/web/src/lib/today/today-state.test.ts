@@ -10,6 +10,37 @@ const feed: ActivityRecord[] = [{ id: 'activity', family: 'family', actor: 'pare
 
 describe('Today request lifecycle', () => {
   afterEach(() => vi.useRealTimers());
+  it('shares a pending week across navigation and projects the last selected date', async () => {
+    let finish!: (result: { items: ItemOccurrence[]; totalItems: number }) => void;
+    const listOccurrences = vi.fn(() => new Promise<{ items: ItemOccurrence[]; totalItems: number }>(resolve => { finish = resolve; }));
+    const state = createTodayState({ listOccurrences, listActivity: async () => [], countNotifications: async () => 0 });
+    const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
+    const first = state.load(input);
+    const last = state.load({ ...input, date: new Date(2026, 5, 11), view: 'week' });
+    expect(listOccurrences).toHaveBeenCalledTimes(1);
+    expect(get(state).status).toBe('loading');
+    finish({ items: [], totalItems: 0 });
+    await last;
+    expect(get(state).model.dateLabel).toContain('11 июня');
+    expect(get(state).status).toBe('ready');
+    await first;
+  });
+
+  it('does not share a pending week across profiles or reuse superseded replies', async () => {
+    let finish!: (result: { items: ItemOccurrence[]; totalItems: number }) => void;
+    const listOccurrences = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue({ items: [], totalItems: 0 });
+    const state = createTodayState({ listOccurrences, listActivity: async () => [], countNotifications: async () => 0 });
+    const input = { context, date, view: 'day' as const, members: [], timezone: 'Europe/Moscow' };
+    const pending = state.load(input);
+    await state.load({ ...input, context: { ...context, memberId: 'other' } });
+    const current = get(state).model;
+    finish({ items: [], totalItems: 0 });
+    await pending;
+    expect(listOccurrences).toHaveBeenCalledTimes(2);
+    expect(get(state).model).toBe(current);
+  });
+
   it('revalidates an expired range on navigation without background polling', async () => {
     vi.useFakeTimers();
     const listOccurrences = vi.fn().mockResolvedValue({ items: [], totalItems: 0 });

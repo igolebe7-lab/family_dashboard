@@ -33,9 +33,9 @@ export function createTodayState(dependencies: {
   let input: TodayInput | null = null;
   let scopeKey: string | null = null;
   let cache: { key: string; rows: ItemOccurrence[]; loadedAt: number } | null = null;
-  let loadingRangeKey: string | null = null;
+  let pending: { key: string; promise: Promise<void> } | null = null;
   const scope = (next: TodayInput) => JSON.stringify([next.context, next.timezone, next.members]);
-  const rangeKey = (next: TodayInput) => JSON.stringify([scope(next), getTodayOccurrenceRange(next.date, next.view, next.timezone)]);
+  const rangeFor = (next: TodayInput) => getTodayOccurrenceRange(next.date, next.view, next.timezone);
   const project = (next: TodayInput, rows: ItemOccurrence[]) => createTodayViewModelFromOccurrences({
     ...next, activeMemberId: next.context.memberId, occurrences: rows
   });
@@ -45,31 +45,35 @@ export function createTodayState(dependencies: {
   });
   const store = writable(empty());
 
-  async function refreshOccurrences() {
-    if (!input) return;
+  function refreshOccurrences(range = input && rangeFor(input)) {
+    if (!input || !range) return Promise.resolve();
     const captured = input;
-    const capturedKey = rangeKey(captured);
+    const key = JSON.stringify(range);
     const epoch = generation;
     const request = ++occurrenceRequest;
-    loadingRangeKey = capturedKey;
     const current = () => epoch === generation && request === occurrenceRequest;
-    store.update((state) => ({ ...state, status: 'loading', error: null }));
-    try {
+    const load = async () => {
       let model: TodayViewModel;
-      if (dependencies.loadToday) model = await dependencies.loadToday(captured.context, captured);
-      else {
-        const result = await (dependencies.listOccurrences ?? listOccurrencesInRange)(captured.context,
-          getTodayOccurrenceRange(captured.date, captured.view, captured.timezone));
-        model = project(current() && input && rangeKey(input) === capturedKey ? input : captured, result.items);
-        if (current()) cache = { key: capturedKey, rows: result.items, loadedAt: Date.now() };
+      if (dependencies.loadToday) {
+        model = await dependencies.loadToday(captured.context, captured);
+        if (!current()) return;
+      } else {
+        const { items } = await (dependencies.listOccurrences ?? listOccurrencesInRange)(captured.context, range);
+        if (!current() || !input) return;
+        // Navigation within the same range may have moved to another day while loading.
+        model = project(input, items);
+        cache = { key, rows: items, loadedAt: Date.now() };
       }
-      if (current()) store.update((state) => ({ ...state, model, status: 'ready' }));
-    } catch {
-      if (current()) {
-        cache = null;
-        store.update((state) => ({ ...state, status: 'error', error: 'Не удалось загрузить расписание. Проверьте подключение и попробуйте ещё раз.' }));
-      }
-    } finally { if (current()) loadingRangeKey = null; }
+      store.update(state => ({ ...state, model, status: 'ready' }));
+    };
+    const promise = load().catch(() => {
+      if (!current()) return;
+      cache = null;
+      store.update(state => ({ ...state, status: 'error', error: 'Не удалось загрузить расписание. Проверьте подключение и попробуйте ещё раз.' }));
+    }).finally(() => { if (current()) pending = null; });
+    pending = { key, promise };
+    store.update(state => ({ ...state, status: 'loading', error: null }));
+    return promise;
   }
 
   async function refreshActivity() {
@@ -111,27 +115,33 @@ export function createTodayState(dependencies: {
   const refresh = () => Promise.all([refreshOccurrences(), refreshActivity(), refreshNotifications()]);
   return {
     subscribe: store.subscribe,
-    refresh, refreshOccurrences, refreshActivity, refreshNotifications,
+    refresh, refreshOccurrences: () => refreshOccurrences(), refreshActivity, refreshNotifications,
     invalidate() {
-      generation++; cache = null; loadingRangeKey = null;
+      generation++; cache = null; pending = null;
       if (input) store.set(empty(input.date));
     },
-    reset(date?: Date) { generation++; input = null; scopeKey = null; cache = null; loadingRangeKey = null; store.set(empty(date)); },
+    reset(date?: Date) { generation++; input = null; scopeKey = null; cache = null; pending = null; store.set(empty(date)); },
     load(next: TodayInput) {
       const nextScope = scope(next);
       const changedScope = scopeKey !== nextScope;
-      if (changedScope) { generation++; cache = null; loadingRangeKey = null; scopeKey = nextScope; }
+      if (changedScope) { generation++; cache = null; pending = null; scopeKey = nextScope; }
       input = next;
-      if (changedScope) store.set(empty(next.date));
-      if (cache?.key === rangeKey(next) && Date.now() - cache.loadedAt < 60000) {
+      if (changedScope) {
+        store.set(empty(next.date));
+        return refresh();
+      }
+      const range = rangeFor(next);
+      const key = JSON.stringify(range);
+      if (cache?.key === key && Date.now() - cache.loadedAt < 60000) {
         // Keep an in-flight refresh of this week authoritative after a day/view change.
-        if (loadingRangeKey !== cache.key) { occurrenceRequest++; loadingRangeKey = null; }
+        if (pending && pending.key !== key) { occurrenceRequest++; pending = null; }
         const model = project(next, cache.rows);
         store.update(state => ({ ...state, model, status: 'ready', error: null }));
         return Promise.resolve();
       }
-      if (!changedScope) store.update(state => ({ ...state, model: createTodayViewModel(next.date) }));
-      return changedScope ? refresh() : refreshOccurrences();
+      store.update(state => ({ ...state, model: createTodayViewModel(next.date) }));
+      if (pending?.key === key && !dependencies.loadToday) return pending.promise;
+      return refreshOccurrences(range);
     }
   };
 }
