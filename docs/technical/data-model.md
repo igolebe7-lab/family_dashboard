@@ -1,4 +1,8 @@
-# Data Model
+# Модель данных FamilyTime
+
+Для разработчиков, меняющих схему, правила доступа или интеграции. Сверяйте
+схему с `pocketbase/pb_migrations/` и серверное поведение с hooks/Go-кодом.
+Проверяйте изменения в [изолированной базе](../development.md#проверки-перед-изменением-и-выпуском).
 
 Source of truth: `TECHNICAL_SPEC.md`.
 
@@ -42,6 +46,7 @@ paginated on the server; it does not download all family items to the browser.
 - `item_comments` — comments and reactions.
 - `item_activity` — family feed records.
 - `notifications` — in-app notifications.
+- `widget_devices` — закрытые подключения устройств Scriptable.
 - `push_subscriptions` — закрытые подписки auth user/устройства: endpoint, public/auth keys,
   secret hash, token key hash, session expiry, enabled_at и test throttling timestamp.
 - `push_deliveries` — закрытые доставки, уникальные по notification/subscription;
@@ -51,7 +56,11 @@ paginated on the server; it does not download all family items to the browser.
 
 ## Required invariant
 
-Every family-scoped collection has `family`. API rules and hooks must prevent cross-family access.
+Каждая семейная коллекция имеет `family`. Проверяется не только совпадение семьи,
+но и активное членство, текущая видимость записи и право действовать в выбранном
+профиле. Управление дочерним профилем не повышает его доступ до взрослого.
+Проверяйте правила API и hooks, а для пользовательских endpoints — их отдельную
+авторизацию. Набор сценариев: [проверки видимости](../product/user-flows.md#visibility-acceptance-checklist).
 
 ## Profile Photos And Work Media
 
@@ -232,11 +241,17 @@ from `getString()` in JSVM, not tested as native arrays returned by `get()`.
 The new anchor is in the future; existing history is not regenerated under the
 new rule. Work and assignment recurrence editing is not exposed by this endpoint.
 Archive remains reversible and does not erase history.
-# Подключения виджетов
+## Подключения виджетов
 
 `widget_devices` закрыта от публичного CRUD. Связи: семья, аккаунт, авторизующий участник, профиль отображения. На сервере хранится только SHA-256 случайного кода или ключа. Код (96 бит) действует 10 минут, одноразовый атомарный обмен выдаёт ключ чтения (256 бит) сроком на год. В профиле можно отозвать отдельное подключение; не более 20 на аккаунт. Истёкшие записи удаляются при выпуске нового кода.
 
 `/api/familytime/widgets/devices` управляется сессией пользователя; `/exchange` обменивает код, ключ передаётся только в заголовке `X-Widget-Key` при чтении `/today`. Ответы не кешируются HTTP-посредниками. Сводка проверяет текущие роли, активность и пересечение прав аккаунта и выбранного профиля. Использует сохранённые occurrences без запуска пересчёта серий.
 
 Новые скрипты до первого POST сохраняют одноразовый код и случайный UUID v4 в Keychain. Только повтор той же пары в исходные 10 минут может восстановить тот же ответ после потери сети. С другим UUID или только с использованным кодом повтор отклоняется. Удалённое подключение нельзя восстановить повтором. Старые скрипты продолжают работать по прежнему протоколу. Ключ ранее подключённого расписания заменяется только после получения нового.
+
+Параметр `size=large` добавляет к сводке подробности только уже отобранных
+доступных дел. Срок и прогресс чек-листа берутся из конкретного выполнения,
+описание и шаги — из родительской записи. Защищённые фото и внешние ссылки
+в сводку не попадают. Состав компактной сводки не меняется. Серверный контракт
+проверяют Go-тесты `internal/widgets`, отрисовку Scriptable — `scriptable-widget.test.ts`.
 

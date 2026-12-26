@@ -6,9 +6,13 @@ FamilyTime работает на VPS HOSTKEY №3013, Ubuntu 24.04, IP `91.210.1
 
 Код размещён в `/opt/familytime/current`, данные PocketBase в `/var/lib/familytime/pb_data`. Службы `familytime-caddy` и `familytime-pocketbase` запущены, таймеры `familytime-backup.timer` и `familytime-prune.timer` активны. На HOSTKEY сертификаты выпускает и продлевает Caddy через ACME.
 
-Целевой адрес для `.github/workflows/deploy.yml` и `deploy/update-ui.sh` — `91.210.106.39`. Перед следующей выкладкой проверьте SSH-ключ хоста и доступ пользователя выкладки. Сквозная автоматическая выкладка на HOSTKEY пока не подтверждена. Ручные команды Certbot ниже относятся к прежней схеме TLS.
+GitHub Actions публикует на HOSTKEY. На релизе `d93ffee` подтверждены: проверка на изолированной копии SQLite, резервная копия перед переключением, запуск PocketBase и соответствие публичного `/release.json` опубликованному коммиту. Свежий зашифрованный архив доставлен на Mac и сверён после потоковой расшифровки по SHA-256. Внешняя проверка GitHub прошла; на Mac при проверке HTTPS наблюдались тайм-ауты независимо от успешного получения архива.
+
+Действующие процедуры: [автоматическая публикация](GITHUB.md), [ручная публикация только интерфейса](UPDATING.md), [резервирование и мониторинг](OPERATIONS.md). Для локальной работы используйте [отдельное руководство](../docs/development.md).
 
 ## Исходное размещение на Timeweb (Stage 14.4–14.5)
+
+Разделы ниже исторические. Не выполняйте на HOSTKEY команды для старого IP, Certbot и конфигурации Timeweb.
 
 Stage 14.1-14.4 выполнялись только локально. Stage 14.5 размещён 2026-09-14
 после отдельного разрешения владельца и подтверждения ручного backup.
@@ -32,7 +36,6 @@ backend и hooks автоматически, миграции после под�
 ```bash
 pnpm install --frozen-lockfile
 pnpm check
-pnpm lint
 pnpm test
 pnpm backend:test
 pnpm backend:build

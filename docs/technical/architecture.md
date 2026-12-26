@@ -1,4 +1,7 @@
-# Целевая архитектура FamilyTime
+# Архитектура FamilyTime
+
+Для разработчика: используйте эту страницу, чтобы определить, где менять
+поведение. Команды проверки приведены в [локальном руководстве](../development.md).
 
 ## Схема production
 
@@ -21,14 +24,15 @@ Browser / installed PWA
 
 ## Frontend boundaries
 
-Stage 14: установленная PWA использует Web Push, IndexedDB device gate и same-origin
-API. Go backend сохраняет JS hooks и миграции, версии закреплены. HTTPS по IP:
-внешний короткоживущий ACME сертификат + Caddy, инструкция в `deploy/README.md`.
-Подробности безопасности, очереди и ограничений: `docs/technical/web-push.md`.
+Установленная PWA использует Web Push, локальное состояние подписки в IndexedDB и
+same-origin API. Подробности защиты, очереди и ограничений: [Web Push](web-push.md).
 
-Целевой frontend — static SvelteKit SPA/PWA. По актуальной документации SvelteKit для SPA direct-route fallback нужен `@sveltejs/adapter-static` с `fallback: '200.html'`, а SSR отключается на root layout через `export const ssr = false`.
+В приложении `@sveltejs/adapter-static` с `fallback: '200.html'`, SSR отключён на
+корневом layout. Service worker кеширует оболочку и ресурсы, не сохраняет API-ответы.
+В dev старый worker отключается; статическое поведение проверяется через preview.
+Отдельные маршруты настроек: `/app/settings/notifications` и `/app/settings/widgets`.
 
-Рекомендуемая структура:
+Основные каталоги:
 
 ```txt
 apps/web/
@@ -50,29 +54,25 @@ apps/web/
 
 ## Backend boundaries
 
-PocketBase отвечает за auth, storage, realtime, SQLite schema, API rules и server-side validation. Вся критичная логика прав живет в `pb_hooks`, а не только в клиенте.
+PocketBase отвечает за auth, файлы, realtime и SQLite. Доступ защищают правила
+коллекций из миграций, JS hooks и авторизация отдельных Go endpoints. Клиентские
+фильтры и выбор активного профиля сами по себе не дают прав.
 
-Рекомендуемая структура:
+Основные точки входа:
 
 ```txt
 pocketbase/
-  pb_hooks/
-    _shared/
-      auth.pb.js
-      permissions.pb.js
-      validation.pb.js
-      activity.pb.js
-      notifications.pb.js
-      recurrence.pb.js
-    items.pb.js
-    occurrences.pb.js
-    reminders.pb.js
-  pb_migrations/
-  pb_public/
-  README.md
+  main.go              # PocketBase, JSVM, регистрация Go-подсистем
+  pb_migrations/       # коллекции, индексы, правила доступа
+  pb_hooks/            # валидация, повторения, статусы и inbox
+  internal/push/       # очередь и доставка Web Push
+  internal/birthdays/  # напоминания о днях рождения
+  internal/media/      # защищённые фото и ссылки
+  internal/widgets/    # подключение Scriptable и сводки
 ```
 
-По актуальной документации PocketBase JSVM hooks регистрируются в `.pb.js` файлах из `pb_hooks`; record request hooks используются для create/update validation, а cron jobs регистрируются через `cronAdd(...)` внутри `pb_hooks`.
+См. [модель данных](data-model.md) для связей и правил доступа, [напоминания](reminders.md)
+для расписания и [сценарии продукта](../product/user-flows.md) для ожидаемого поведения.
 
 ## Data model rule
 
@@ -120,21 +120,14 @@ Today не читает `items` за все время. Рабочие виды 
 
 ## Deployment
 
-Caddy должен сначала отдавать PocketBase API/admin routes через reverse proxy, а потом применять static fallback. По документации Caddy для такой схемы подходит `route`/`handle`, чтобы `reverse_proxy` не был перехвачен `try_files`.
+Caddy направляет разрешённые API-запросы в PocketBase до обработки SPA fallback.
+Публичный доступ к панели PocketBase закрыт. На HOSTKEY frontend берётся из
+`/opt/familytime/current/web`, backend запускает `familytime-pocketbase`, постоянные
+данные находятся в `/var/lib/familytime/pb_data` вне каталога релизов. HTTPS обслуживает
+Caddy. Бинарник PocketBase не хранится в git.
 
-Целевые deployment-файлы:
-
-```txt
-deploy/
-  Caddyfile
-  family-pocketbase.service
-  backup.sh
-  restore.md
-```
-
-Production artifacts:
-
-- `apps/web/build` копируется в `/var/www/familytime`;
-- PocketBase работает как systemd service;
-- `pb_data` регулярно архивируется;
-- бинарник PocketBase не хранится в git.
+До переключения новый backend проверяют на изолированной копии SQLite.
+Файловое хранилище в эту копию не входит. Для отката сохраняют предыдущий
+релиз и резервную копию данных. После переключения сверяют доступность API,
+версию и затронутый сценарий. Пути выше относятся к HOSTKEY, не к
+[локальному запуску](../development.md#запуск) или прежнему размещению.

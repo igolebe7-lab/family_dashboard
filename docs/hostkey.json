@@ -1,0 +1,68 @@
+{
+  "id": "familytime",
+  "documents": [
+    {
+      "id": "calendar",
+      "path": "docs/product/calendar.md",
+      "title": "Календарь, события и личное время",
+      "category": "Пользователям",
+      "summary": "Дни, события, особые даты и часовой пояс."
+    },
+    {
+      "id": "profiles-and-tasks",
+      "path": "docs/product/profiles-and-tasks.md",
+      "title": "Семейные профили, дела и поручения",
+      "category": "Пользователям",
+      "summary": "Участники, детский режим, чек-листы и подтверждение."
+    },
+    {
+      "id": "installation-and-notifications",
+      "path": "docs/product/installation-and-notifications.md",
+      "title": "Установка на iPhone и уведомления",
+      "category": "Пользователям",
+      "summary": "Установка PWA, включение и проверка уведомлений."
+    },
+    {
+      "id": "development",
+      "path": "docs/development.md",
+      "title": "Локальная разработка и проверки",
+      "category": "Разработчикам",
+      "summary": "Запуск SvelteKit и PocketBase, изолированные проверки и PWA preview."
+    },
+    {
+      "id": "architecture",
+      "path": "docs/technical/architecture.md",
+      "title": "Архитектура FamilyTime",
+      "category": "Разработчикам",
+      "summary": "SvelteKit, PocketBase, границы модулей, данные и обновления."
+    },
+    {
+      "id": "data-model",
+      "path": "docs/technical/data-model.md",
+      "title": "Модель данных FamilyTime",
+      "category": "Разработчикам",
+      "summary": "Коллекции семьи, видимость, повторения, записи и интеграции."
+    },
+    {
+      "id": "user-flows",
+      "path": "docs/product/user-flows.md",
+      "title": "Сценарии и проверки интерфейса",
+      "category": "Разработчикам",
+      "summary": "Календарь, дела, семейные роли, виджеты и критерии приёмки."
+    },
+    {
+      "id": "reminders",
+      "path": "docs/technical/reminders.md",
+      "title": "Серверные напоминания",
+      "category": "Эксплуатация",
+      "summary": "Планировщик дел и дней рождения, входящие и диагностика."
+    },
+    {
+      "id": "web-push",
+      "path": "docs/technical/web-push.md",
+      "title": "Web Push и установленная PWA",
+      "category": "Эксплуатация",
+      "summary": "Очередь доставки, подписки, приватность и проверка устройства."
+    }
+  ]
+}

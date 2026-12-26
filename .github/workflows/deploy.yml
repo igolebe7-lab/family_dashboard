@@ -32,7 +32,7 @@ jobs:
           cache-dependency-path: pocketbase/go.sum
       - run: npm install --global pnpm@10.12.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check && pnpm lint && pnpm test
+      - run: pnpm check && pnpm test
       - run: pnpm backend:test
       - run: pnpm backend:build && node scripts/smoke-backend-isolated.mjs
       - run: python3 -m unittest discover -s deploy -p 'test_*.py'

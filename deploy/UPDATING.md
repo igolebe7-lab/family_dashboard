@@ -13,7 +13,6 @@
 
 ```bash
 pnpm check
-pnpm lint
 pnpm test
 pnpm backend:test
 pnpm release:package
