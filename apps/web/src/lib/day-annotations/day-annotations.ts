@@ -8,6 +8,31 @@ const KIND_ORDER: Record<DayAnnotationKind, number> = {
   observance: 4
 };
 
+const KIND_LABELS: Record<DayAnnotationKind, string> = {
+  birthday: 'День рождения',
+  public_holiday: 'Праздник',
+  family_date: 'Особая дата',
+  observance: 'Заметка дня',
+  memorial: 'Памятный день'
+};
+
+const plurals = new Intl.PluralRules('ru');
+
+export function formatAnnotationCount(count: number): string {
+  if (!count) return 'Нет особых дат';
+  const form = plurals.select(count);
+  return `${count} ${form === 'one' ? 'особая дата' : form === 'few' ? 'особые даты' : 'особых дат'}`;
+}
+
+export function annotationInfo(annotation: DayAnnotation, year: number) {
+  const { id, title, kind, color, readonly } = annotation;
+  const kindLabel = KIND_LABELS[kind];
+  const meta = kind === 'birthday'
+    ? formatBirthdayMeta(annotation, year)
+    : formatAnniversaryMeta(annotation, year) || kindLabel;
+  return { id, title, kind, color, readonly, kindLabel, meta };
+}
+
 export type UpcomingBirthday = { annotation: DayAnnotation; dateKey: string; daysLeft: number };
 
 export function birthdayWindowDates(todayKey: string): string[] {
@@ -40,7 +65,7 @@ export function getAnnotationDateForYear(annotation: DayAnnotation, year: number
 export function formatBirthdayMeta(annotation: DayAnnotation, year: number): string {
   const birthYear = Number(annotation.birthDate?.slice(0, 4));
   const age = year - birthYear;
-  const unit = new Intl.PluralRules('ru').select(age);
+  const unit = plurals.select(age);
   const ageLabel = birthYear > 0 && Number.isInteger(age) && age >= 0
     ? `Исполняется ${age} ${unit === 'one' ? 'год' : unit === 'few' ? 'года' : 'лет'}` : '';
   return [ageLabel, annotation.personRelation, annotation.personContact].filter(Boolean).join(' · ') || 'День рождения';
@@ -51,7 +76,7 @@ export function formatAnniversaryMeta(annotation: DayAnnotation, year: number): 
   const years = year - Number(annotation.originDate.slice(0, 4));
   if (!Number.isInteger(years) || years < 0) return '';
   if (years === 0) return 'Первая дата';
-  const unit = new Intl.PluralRules('ru').select(years);
+  const unit = plurals.select(years);
   return `В этом году ${years} ${unit === 'one' ? 'год' : unit === 'few' ? 'года' : 'лет'}`;
 }
 

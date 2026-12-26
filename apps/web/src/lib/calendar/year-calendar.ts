@@ -52,11 +52,23 @@ const MONTH_LABELS = [
 
 const DAYS_IN_WEEK = 7;
 
+// Group by month and day only. Boundary weeks can contain dates from another year.
+function groupByMonthDay(annotations: readonly DayAnnotation[]) {
+  const groups = new Map<number, DayAnnotation[]>();
+  for (const annotation of annotations) {
+    const key = annotation.month * 100 + annotation.day;
+    const group = groups.get(key);
+    if (group) group.push(annotation);
+    else groups.set(key, [annotation]);
+  }
+  return groups;
+}
+
 export function createMonthCalendarViewModel(year: number, month: number,
   annotations: readonly DayAnnotation[], options: YearCalendarOptions = {}): YearCalendarMonth | undefined {
   const label = MONTH_LABELS[month - 1];
   if (!label) return undefined;
-  return { month, label, weeks: createMonthWeeks(year, month, annotations, options.markerLimit ?? 3, new Map()) };
+  return { month, label, weeks: createMonthWeeks(year, month, groupByMonthDay(annotations), options.markerLimit ?? 3) };
 }
 
 export function createYearCalendarViewModel(
@@ -66,9 +78,10 @@ export function createYearCalendarViewModel(
 ): YearCalendarViewModel {
   const markerLimit = options.markerLimit ?? 3;
   const daysByDate = new Map<string, YearCalendarDay>();
+  const groups = groupByMonthDay(annotations);
   const months = MONTH_LABELS.map((label, index) => {
     const month = index + 1;
-    const weeks = createMonthWeeks(year, month, annotations, markerLimit, daysByDate);
+    const weeks = createMonthWeeks(year, month, groups, markerLimit, daysByDate);
 
     return {
       month,
@@ -87,9 +100,9 @@ export function createYearCalendarViewModel(
 function createMonthWeeks(
   year: number,
   month: number,
-  annotations: readonly DayAnnotation[],
+  groups: ReadonlyMap<number, DayAnnotation[]>,
   markerLimit: number,
-  daysByDate: Map<string, YearCalendarDay>
+  daysByDate?: Map<string, YearCalendarDay>
 ): YearCalendarWeek[] {
   const firstOfMonth = new Date(Date.UTC(year, month - 1, 1));
   const gridStart = addUtcDays(firstOfMonth, -getMondayBasedWeekday(firstOfMonth));
@@ -100,8 +113,8 @@ function createMonthWeeks(
   for (let cursor = gridStart; cursor <= gridEnd; cursor = addUtcDays(cursor, DAYS_IN_WEEK)) {
     const days = Array.from({ length: DAYS_IN_WEEK }, (_, dayIndex) => {
       const date = addUtcDays(cursor, dayIndex);
-      const day = createCalendarDay(date, month, annotations, markerLimit);
-      daysByDate.set(day.dateKey, day);
+      const day = createCalendarDay(date, month, groups, markerLimit);
+      daysByDate?.set(day.dateKey, day);
       return day;
     });
 
@@ -117,17 +130,20 @@ function createMonthWeeks(
 function createCalendarDay(
   date: Date,
   currentMonth: number,
-  annotations: readonly DayAnnotation[],
+  groups: ReadonlyMap<number, DayAnnotation[]>,
   markerLimit: number
 ): YearCalendarDay {
   const dateKey = formatDateKey(date);
-  const dayAnnotations = getAnnotationsForDate(annotations, dateKey);
+  const month = date.getUTCMonth() + 1;
+  const day = date.getUTCDate();
+  const candidates = groups.get(month * 100 + day);
+  const dayAnnotations = candidates ? getAnnotationsForDate(candidates, dateKey) : [];
 
   return {
     dateKey,
-    day: date.getUTCDate(),
-    month: date.getUTCMonth() + 1,
-    inCurrentMonth: date.getUTCMonth() + 1 === currentMonth,
+    day,
+    month,
+    inCurrentMonth: month === currentMonth,
     isWeekend: date.getUTCDay() === 0 || date.getUTCDay() === 6,
     annotations: dayAnnotations,
     visibleAnnotations: dayAnnotations.slice(0, markerLimit),

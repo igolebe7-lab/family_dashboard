@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { DayAnnotation } from '$lib/types/domain';
+import { getAnnotationsForDate } from '$lib/day-annotations/day-annotations';
 import { createMonthCalendarViewModel, createYearCalendarViewModel } from './year-calendar';
 
 const birthday: DayAnnotation = {
@@ -78,6 +79,27 @@ describe('createYearCalendarViewModel', () => {
   });
 });
 describe('single-month calendar projection', () => {
+  it('matches date lookup on leap days, shared cells, and adjacent years', () => {
+    const annotations = [
+      birthday, holiday,
+      { ...birthday, id: 'later', birthDate: '2027-03-12' },
+      { ...birthday, id: 'leap', month: 2, day: 29 },
+      { ...birthday, id: 'jan', month: 1, day: 1 },
+      { ...holiday, id: 'dec', month: 12, day: 31, year: 2025 }
+    ];
+    for (const year of [2024, 2026]) {
+      const { months } = createYearCalendarViewModel(year, annotations);
+      for (const month of months) {
+        expect(createMonthCalendarViewModel(year, month.month, annotations)).toEqual(month);
+        for (const week of month.weeks) {
+          for (const day of week.days) {
+            expect(day.annotations).toEqual(getAnnotationsForDate(annotations, day.dateKey));
+          }
+        }
+      }
+    }
+  });
+
   it('matches every yearly month, including leading/trailing weeks', () => {
     const year = createYearCalendarViewModel(2026, [], { markerLimit: 2 });
     for (const month of year.months) expect(createMonthCalendarViewModel(2026, month.month, [], { markerLimit: 2 })).toEqual(month);
