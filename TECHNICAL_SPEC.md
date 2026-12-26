@@ -1,58 +1,26 @@
-# Техническое задание для Codex: семейный календарь, дела и поручения
+# FamilyTime: требования к семейному календарю и делам
 
-**Рабочее название:** `FamilyTime` / `Семейный Пульс`  
-**Тип продукта:** приватная семейная PWA для расписания, дел и домашних поручений  
-**Целевая инфраструктура:** VPS 1 vCPU 3.3 ГГц, 1 ГБ RAM, 15 ГБ NVMe  DEBIAN 22.04
-**Основной язык интерфейса:** русский  
-**Приоритет:** максимально дружелюбный, семейный, красивый интерфейс при лёгкой серверной архитектуре.
+Приватная русскоязычная PWA для расписания, дел и домашних поручений.
+Требования описывают результат для семьи. Это не пошаговый план работы
+и не отчёт о проверке конкретной сборки. Разделы об MVP и этапах сохраняют
+историю замысла; состав работающей версии сверяйте по коду и проверкам.
+
+[Правила работы](AGENTS.md) · [Документация](docs/README.md) ·
+[Критерии приёмки](docs/quality.md) · [Поставка на HOSTKEY](deploy/GITHUB.md)
 
 ---
 
 ## 0. Визуальные референсы
 
-Эти изображения использовать как **основной визуальный ориентир**. Не нужно копировать пиксель-в-пиксель, но нужно сохранить общий дизайн: тёплый минимализм, мягкие пастельные цвета, крупные скругления, много воздуха, семейные аватары, понятные карточки, спокойные анимации.
+Ориентир для новых решений: последние согласованные сценарии, действующая
+дизайн-система приложения и [Liquid Glass](docs/design/liquid-glass/README.md).
+Контраст, читаемость и доступность важнее декоративного эффекта.
 
-### Изображение 1 — мобильный экран «Сегодня»
-
-![Изображение 1 — мобильный экран Сегодня](./image-1-mobile-today.png)
-
-Использовать как референс для:
-
-- главного мобильного экрана;
-- приветствия;
-- блока членов семьи;
-- дневной ленты событий;
-- блока «Нужно внимание»;
-- быстрых действий;
-- нижней мобильной навигации.
-
-### Изображение 2 — мобильный экран «Календарь / Неделя»
-
-![Изображение 2 — мобильный экран Календарь](./image-2-mobile-calendar-week.png)
-
-Использовать как референс для:
-
-- мобильного календаря;
-- переключателя `День / Неделя / Месяц`;
-- компактной полосы недели;
-- вертикальной временной шкалы;
-- цветных карточек событий;
-- фильтров категорий;
-- floating action button.
-
-### Изображение 3 — desktop-экран с недельным календарём
-
-![Изображение 3 — desktop-экран](./image-3-desktop-week-dashboard.png)
-
-Использовать как референс для:
-
-- desktop layout;
-- левого sidebar;
-- центральной недельной сетки календаря;
-- правого sidebar с вниманием, быстрыми действиями и семейной лентой;
-- адаптации мобильной дизайн-системы на ПК.
-
-> Важно: текст в сгенерированных изображениях может содержать неточности. В приложении использовать чистый русский текст из этого ТЗ.
+Первоначальные макеты показывают замысел, а не обязательную геометрию, набор
+кнопок или текст. Смотрите их только при необходимости:
+[мобильный день](docs/references/ui/image-1-mobile-today.png),
+[ранний вариант недели](docs/references/ui/image-2-mobile-calendar-week.png),
+[рабочее пространство](docs/references/ui/image-3-desktop-week-dashboard.png).
 
 ---
 
@@ -218,22 +186,13 @@
 - Manifest.
 - Service worker.
 - Offline shell: приложение открывается без сети и показывает кэшированный каркас интерфейса.
-- Offline draft для создания объекта можно оставить на post-MVP, но архитектуру не блокировать.
+- Черновики создания сохраняются в рамках сессии, не заменяя запись на сервере.
 
 ### 3.8. Уведомления
 
-MVP:
-
-- in-app уведомления;
-- badge на иконке уведомлений;
-- центр уведомлений;
-- напоминания можно генерировать серверными cron-задачами.
-
-Post-MVP:
-
-- Web Push;
-- iOS Home Screen web app push;
-- digest утром/вечером.
+- Центр уведомлений и индикатор непрочитанного работают независимо от системных баннеров.
+- Серверные напоминания и Web Push для подписанных устройств, включая установленную на iPhone PWA.
+- Утренний и вечерний дайджест не входит в критерии готовности.
 
 ---
 
@@ -273,7 +232,7 @@ Post-MVP:
 
 ### 5.2. Backend
 
-- PocketBase как standalone backend.
+- Собственная сборка PocketBase с Go-расширениями в том же процессе.
 - Встроенная SQLite-база PocketBase.
 - PocketBase auth.
 - PocketBase file storage для аватаров и вложений.
@@ -284,7 +243,7 @@ Post-MVP:
 ### 5.3. Reverse proxy и production
 
 - Caddy.
-- Автоматический HTTPS.
+- HTTPS по IP с отдельным продлением сертификата; сверять с [процедурой эксплуатации](deploy/OPERATIONS.md).
 - Static frontend files.
 - Reverse proxy на PocketBase.
 - systemd-сервис для PocketBase.
@@ -292,7 +251,7 @@ Post-MVP:
 
 ### 5.4. Документация для сверки во время разработки
 
-Codex должен сверять актуальный синтаксис и API через `context7` и официальные источники:
+При работе с меняющимися API сверяйте применимую версию зависимости с официальными источниками:
 
 - SvelteKit adapter static / SPA fallback: `https://svelte.dev/docs/kit/adapter-static`
 - SvelteKit SPA: `https://svelte.dev/docs/kit/single-page-apps`
@@ -318,10 +277,10 @@ Browser / PWA
     ↓ HTTPS
 Caddy
     ├── /, /app/*, assets → static SvelteKit PWA
-    ├── /api/*            → PocketBase API reverse proxy
-    └── /_/*              → PocketBase admin UI reverse proxy, дополнительно защитить
+    ├── разрешённые API   → PocketBase на loopback
+    └── /_, /_/* и закрытые административные API → 404
 
-PocketBase
+PocketBase с Go-расширениями
     ├── SQLite
     ├── pb_data
     ├── pb_hooks
@@ -331,7 +290,9 @@ PocketBase
 
 ### 6.2. Почему такая схема
 
-Текущий VPS ограничен: 1 vCPU, 1 ГБ RAM, 15 ГБ NVMe. Поэтому запрещено начинать с тяжёлой инфраструктуры. Frontend должен быть статическим, backend — одним лёгким процессом.
+Production работает на HOSTKEY. Исходная конфигурация Timeweb не определяет
+доступные ресурсы. Перед изменением нагрузки сверяйте фактические лимиты служб,
+запас CPU, RAM и диска. Сохраняйте статический frontend и один процесс backend.
 
 Целевые лимиты:
 
@@ -346,68 +307,13 @@ PocketBase
 
 ## 7. Структура репозитория
 
-```txt
-family-time/
-  AGENTS.md
-  TECHNICAL_SPEC.md
-  README.md
-  package.json
-  pnpm-lock.yaml
+- [Frontend](apps/web/): интерфейс, API-клиент, тесты, PWA и Scriptable.
+- [PocketBase](pocketbase/): Go-расширения, hooks, миграции и тесты.
+- [Сценарии](scripts/): изолированные проверки и упаковка.
+- [Поставка](deploy/): конфигурации служб, приёмник и эксплуатация.
+- [Документация](docs/README.md): сценарии продукта, архитектура и проверки.
 
-  apps/
-    web/
-      src/
-        app.css
-        app.d.ts
-        lib/
-          api/
-          components/
-          constants/
-          design/
-          stores/
-          types/
-          utils/
-        routes/
-        service-worker.ts
-      static/
-        icons/
-        manifest.webmanifest
-      svelte.config.js
-      vite.config.ts
-      package.json
-
-  pocketbase/
-    pb_hooks/
-      auth.pb.js
-      activity.pb.js
-      items.pb.js
-      notifications.pb.js
-      recurrence.pb.js
-    pb_migrations/
-    pb_public/
-    README.md
-
-  deploy/
-    Caddyfile
-    family-pocketbase.service
-    backup.sh
-    restore.md
-
-  docs/
-    references/
-      ui/
-        image-1-mobile-today.png
-        image-2-mobile-calendar-week.png
-        image-3-desktop-week-dashboard.png
-    product/
-      user-flows.md
-      permissions.md
-    technical/
-      data-model.md
-      api.md
-```
-
-На старте можно держать `TECHNICAL_SPEC.md` и `AGENTS.md` в корне, а картинки — в `docs/references/ui/`.
+Подробные границы подсистем приведены в [архитектуре](docs/technical/architecture.md).
 
 ---
 
@@ -415,89 +321,23 @@ family-time/
 
 ### 8.1. Общий стиль
 
-Название стиля: **warm minimal family UI**.
-
-Характер:
-
-- тёплый;
-- спокойный;
-- дружелюбный;
-- семейный;
-- не корпоративный;
-- premium, но не холодный;
-- похож на хорошо отполированную iOS/PWA-утилиту.
+Liquid Glass на телефоне, планшете и desktop. Профиль → Оформление:
+светлая Pearl Garden, тёмная Twilight Crystal или системная тема по умолчанию.
+Смена темы не меняет данные семьи. Проверяйте контраст содержимого, полей, фокуса,
+ошибок и неактивных элементов на реальном фоне обеих тем.
 
 ### 8.2. Цветовые токены
 
-Использовать CSS variables. Значения можно уточнять при реализации, но базово придерживаться этих оттенков:
-
-```css
-:root {
-  --color-bg: #fffaf3;
-  --color-surface: #ffffff;
-  --color-surface-soft: #fffdf8;
-  --color-text: #242936;
-  --color-text-muted: #747b8b;
-  --color-text-soft: #9aa1ad;
-  --color-border: #eee7dc;
-  --color-shadow: 28 24 18;
-
-  --color-green: #73b95f;
-  --color-green-soft: #edf7e8;
-  --color-green-ring: #dff0d8;
-
-  --color-lavender: #a883dd;
-  --color-lavender-soft: #f3eafa;
-  --color-lavender-ring: #eadcf8;
-
-  --color-blue: #7daee3;
-  --color-blue-soft: #eaf3fd;
-  --color-blue-ring: #dbeafb;
-
-  --color-peach: #ff8a63;
-  --color-peach-soft: #fff0e8;
-  --color-peach-ring: #ffe0d4;
-
-  --color-yellow: #e9a93f;
-  --color-yellow-soft: #fff5df;
-
-  --color-danger: #e35b5b;
-  --color-danger-soft: #fff0f0;
-}
-```
+Используйте [токены приложения](apps/web/src/lib/design/tokens.css) и
+[стили поверхностей](apps/web/src/lib/design/glass-system.css). Не переносите
+фиксированную светлую палитру в тёмную тему. Декоративная прозрачность не должна
+мешать чтению и управлению.
 
 ### 8.3. Цвета членов семьи
 
-```ts
-export const MEMBER_COLORS = {
-  mom: {
-    label: 'Мама',
-    accent: 'var(--color-lavender)',
-    soft: 'var(--color-lavender-soft)',
-    ring: 'var(--color-lavender-ring)'
-  },
-  dad: {
-    label: 'Папа',
-    accent: 'var(--color-blue)',
-    soft: 'var(--color-blue-soft)',
-    ring: 'var(--color-blue-ring)'
-  },
-  misha: {
-    label: 'Миша',
-    accent: 'var(--color-green)',
-    soft: 'var(--color-green-soft)',
-    ring: 'var(--color-green-ring)'
-  },
-  anya: {
-    label: 'Аня',
-    accent: 'var(--color-peach)',
-    soft: 'var(--color-peach-soft)',
-    ring: 'var(--color-peach-ring)'
-  }
-};
-```
-
-Пользовательские цвета должны быть настраиваемыми, но дефолты должны совпадать с референсами.
+Выбранный цвет последовательно обозначает участника в аватаре, карточках и
+маркерах. Всегда есть дополнительная подсказка: имя, фото, инициал или подпись.
+Круг кадрирования соответствует видимому аватару, ободок равномерен.
 
 ### 8.4. Категории
 
@@ -533,46 +373,13 @@ export const ITEM_CATEGORIES = [
 
 ### 8.5. Радиусы, тени, отступы
 
-```css
-:root {
-  --radius-xs: 8px;
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 28px;
-  --radius-2xl: 36px;
-
-  --shadow-card: 0 14px 40px rgb(var(--color-shadow) / 0.08);
-  --shadow-soft: 0 8px 24px rgb(var(--color-shadow) / 0.06);
-  --shadow-floating: 0 18px 45px rgb(var(--color-shadow) / 0.16);
-}
-```
-
-Правила:
-
-- основные карточки: `22–28px`;
-- маленькие chips: `999px`;
-- иконка-контейнер: `48x48`, radius `16px`;
-- FAB: `64x64`, radius `999px`;
-- bottom nav: `28–36px` сверху.
+Используйте действующие токены и размеры компонентов. Карточка растёт вместе с
+содержимым. Скругление, тень и обводка не должны обрезать текст или фокус.
 
 ### 8.6. Типографика
 
-- Базовый шрифт: системный stack `Inter`, `SF Pro`, `system-ui`, `-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, `sans-serif`.
-- Поддержка кириллицы обязательна.
-- Не использовать декоративные шрифты в MVP.
-
-Рекомендуемая шкала:
-
-```css
---font-size-xs: 12px;
---font-size-sm: 14px;
---font-size-md: 16px;
---font-size-lg: 18px;
---font-size-xl: 22px;
---font-size-2xl: 28px;
---font-size-3xl: 34px;
-```
+Сохраняйте кириллицу, иерархию текста и читаемость при увеличении шрифта.
+Проверяйте длинные имена, названия, даты и подписи действий.
 
 ### 8.7. Иконки
 
@@ -580,10 +387,8 @@ export const ITEM_CATEGORIES = [
 
 Общие правила:
 
-- размер основной иконки: `22–24px`;
-- `strokeWidth`: `2` или `2.2`;
-- цвет иконки наследуется от категории;
-- иконки событий почти всегда помещать в pastel-контейнер;
+- размеры и толщина линий соответствуют соседним элементам управления;
+- цвет категории остаётся различимым в обеих темах;
 - не полагаться только на цвет — всегда есть подпись, иконка или аватар.
 
 ---
@@ -626,14 +431,9 @@ export function prefersReducedMotion() {
 
 ### 10.1. Breakpoints
 
-```ts
-export const BREAKPOINTS = {
-  mobile: 0,
-  tablet: 768,
-  desktop: 1024,
-  wide: 1280
-};
-```
+Компоновку определяет ширина окна: ниже 768 px телефон, 768–1199 px компактное
+рабочее пространство, от 1200 px постоянная боковая сводка.
+См. [viewport store](apps/web/src/lib/stores/viewport.store.ts).
 
 ### 10.2. Mobile layout
 
@@ -641,7 +441,7 @@ export const BREAKPOINTS = {
 - Bottom navigation.
 - Floating action button или блок quick actions.
 - Формы создания — bottom sheet.
-- `Сегодня`: день/неделя — вертикальная временная шкала; месяц — компактная рабочая сетка.
+- «Сегодня»: день без пустых часов, неделя из семи соседних списков, месяц с маркерами.
 - `Календарь`: годовая сетка месяцев и дней с week numbers и маркерами особых дат.
 
 ### 10.3. Tablet layout
@@ -659,168 +459,31 @@ export const BREAKPOINTS = {
 - Центральный календарь.
 - Правый sidebar.
 - Верхняя панель с поиском и `+ Создать`.
-- См. изображение 3.
+- Центральная область и боковые панели прокручиваются независимо.
 
 ---
 
 ## 11. Роутинг frontend
 
-SvelteKit routes:
+Источник маршрутов: [apps/web/src/routes](apps/web/src/routes/).
 
-```txt
-src/routes/
-  +layout.svelte
-  +page.svelte                      # redirect based on auth
+- Вход: `/login`, `/register`, `/reset-password`, `/invite/[code]`, `/app/onboarding`.
+- Планы: `/app/today`, `/app/calendar`, `/app/tasks`, `/app/items/[id]`.
+  Старый адрес `/app/assignments` сохраняет доступ к «Делам».
+- Семья и профиль: `/app/family`, `/app/profile`, `/child`.
+- Поиск, лента и входящие: `/app/search`, `/app/feed`, `/app/notifications`.
+- Настройки: `/app/settings/notifications`, `/app/settings/widgets`.
 
-  (auth)/
-    login/+page.svelte
-    register/+page.svelte
-    invite/[code]/+page.svelte
-
-  (app)/
-    +layout.svelte                  # AppShell: mobile/desktop adaptive
-    today/+page.svelte
-    calendar/+page.svelte
-    assignments/+page.svelte
-    tasks/+page.svelte
-    feed/+page.svelte
-    family/+page.svelte
-    family/[memberId]/+page.svelte
-    notifications/+page.svelte
-    settings/+page.svelte
-
-  (child)/
-    child/+page.svelte              # simplified child dashboard
-```
-
-Для SPA deployment все роуты должны корректно открываться при прямом заходе по URL через fallback.
+Прямой вход и обновление SPA-маршрутов должны работать через fallback.
 
 ---
 
 ## 12. Frontend-модули
 
-```txt
-src/lib/
-  api/
-    pocketbase.ts
-    auth.api.ts
-    families.api.ts
-    members.api.ts
-    items.api.ts
-    occurrences.api.ts
-    notifications.api.ts
-    activity.api.ts
-
-  components/
-    app/
-      AppShell.svelte
-      DesktopShell.svelte
-      MobileShell.svelte
-      Sidebar.svelte
-      BottomNav.svelte
-      TopBar.svelte
-      FloatingCreateButton.svelte
-
-    family/
-      MemberAvatar.svelte
-      MemberAvatarRow.svelte
-      MemberPicker.svelte
-      FamilyMemberCard.svelte
-      ChildModeCard.svelte
-      RoleBadge.svelte
-
-    calendar/
-      CalendarViewport.svelte
-      CalendarHeader.svelte
-      CalendarViewSwitcher.svelte
-      WeekStrip.svelte
-      MonthGrid.svelte
-      WeekGrid.svelte
-      DayTimeline.svelte
-      AgendaList.svelte
-      TimeAxis.svelte
-      NowLine.svelte
-      EventCard.svelte
-      OccurrenceCard.svelte
-      CalendarFilters.svelte
-
-    today/
-      TodayHeader.svelte
-      TodayTimeline.svelte
-      AttentionPanel.svelte
-      QuickActions.svelte
-      TodayEmptyState.svelte
-
-    items/
-      ItemCard.svelte
-      TaskCard.svelte
-      AssignmentCard.svelte
-      EventDetailsSheet.svelte
-      StatusBadge.svelte
-      PriorityBadge.svelte
-      Checklist.svelte
-
-    composer/
-      ComposerSheet.svelte
-      ComposerTabs.svelte
-      EventForm.svelte
-      TaskForm.svelte
-      AssignmentForm.svelte
-      RepeatRuleEditor.svelte
-      ReminderPicker.svelte
-
-    feed/
-      ActivityFeed.svelte
-      ActivityFeedItem.svelte
-
-    notifications/
-      NotificationBell.svelte
-      NotificationInbox.svelte
-      NotificationItem.svelte
-
-    ui/
-      Button.svelte
-      Card.svelte
-      Chip.svelte
-      IconTile.svelte
-      Modal.svelte
-      Sheet.svelte
-      SegmentedControl.svelte
-      TextField.svelte
-      Select.svelte
-      DateTimeField.svelte
-      Avatar.svelte
-      EmptyState.svelte
-      Skeleton.svelte
-
-  constants/
-    categories.ts
-    colors.ts
-    roles.ts
-    routes.ts
-
-  design/
-    tokens.css
-    icon-registry.ts
-
-  stores/
-    session.store.ts
-    family.store.ts
-    calendar.store.ts
-    notifications.store.ts
-    realtime.store.ts
-
-  types/
-    domain.ts
-    pocketbase.ts
-
-  utils/
-    date.ts
-    recurrence.ts
-    permissions.ts
-    image.ts
-    validation.ts
-```
+[Структура frontend](docs/technical/architecture.md#frontend-boundaries)
+описывает обязанности модулей. Маршруты и компоненты представляют состояние;
+доступ к данным, вычисление дат, проверка ролей и состояние сессии отделены
+от визуальной разметки. Не дублируйте список файлов вручную.
 
 ---
 
@@ -1136,14 +799,18 @@ Post-MVP, но коллекцию можно подготовить.
 
 ### 15.1. Основные правила
 
-- Пользователь видит только семьи, где он является `family_member.user`.
-- Родитель видит и управляет профилями детей, где он указан в `managed_by`.
-- `owner` может управлять всеми настройками семьи.
-- `parent` может создавать детям расписание и поручения.
-- `adult` может создавать семейные события и поручения, если это разрешено настройками семьи.
-- `teen` может создавать личные дела и события, а поручения другим — только если разрешено.
-- `child` видит упрощённый интерфейс и только свои объекты плюс семейные события, разрешённые видимостью.
-- `guest` видит только явно назначенные/приглашённые события.
+- Авторизация аккаунта и активный семейный профиль проверяются отдельно.
+  Учитываются активное членство, семья объекта и право на конкретное действие.
+- Владение семьёй не означает владение всеми личными записями. Доступ к настройкам
+  семьи не расширяет видимость частных данных. Детский режим не даёт прав
+  администратора. Учитывайте роль и полномочия аккаунта на сервере.
+- Взрослый не переключается на другого взрослого. Владелец семьи может выбрать
+  активного ребёнка или подростка своей семьи, родитель только управляемого
+  через `managed_by`. Детский аккаунт не выбирает взрослого или другого ребёнка.
+- Представление ребёнка в сессии родителя не является отдельной авторизацией.
+  Возврат взрослого не даёт аналогичного права детскому аккаунту.
+- Видимость записи не означает право изменять её. Проверяйте отдельно создание,
+  изменение, подтверждение, просмотр вложений и получение уведомлений.
 
 ### 15.2. Visibility
 
@@ -1151,29 +818,17 @@ Post-MVP, но коллекцию можно подготовить.
 
 | Значение | Кто видит |
 |---|---|
-| `private` | автор и owner |
-| `assignees` | автор, assignees, participants, родители управляемых детей |
+| `private` | автор и владелец записи |
+| `assignees` | автор, владелец записи, исполнители, участники и уполномоченные управляющие родители |
 | `family` | все активные члены семьи |
 | `adults` | owner, parent, adult |
 
 ### 15.3. Серверная проверка обязательна
 
-Не полагаться только на клиент. Все критичные проверки прав реализовать в PocketBase hooks.
-
-Минимальные helper-функции в `pb_hooks`:
-
-```js
-function requireAuth(e) {}
-function getCurrentUser(e) {}
-function getCurrentMember(e, familyId) {}
-function requireFamilyAccess(e, familyId) {}
-function canCreateItem(member, payload) {}
-function canUpdateItem(member, existing, patch) {}
-function canTransitionOccurrence(member, occurrence, nextStatus) {}
-function canViewItem(member, item) {}
-```
-
-Collection API rules в PocketBase должны быть максимально консервативными; сложную бизнес-логику держать в hooks.
+Правила коллекций, PocketBase hooks и обработчики Go должны проверять доступ
+на сервере. Проверяйте также отрицательные случаи и изменение видимости после
+выдачи доступа. См. [модель данных](docs/technical/data-model.md) и
+[проверки видимости](docs/product/user-flows.md#visibility-acceptance-checklist).
 
 ---
 
@@ -1236,7 +891,9 @@ assigned|accepted|in_progress → skipped
 assigned|accepted|in_progress → cancelled
 ```
 
-Если `approval_required = false`, после `done` можно автоматически считать поручение завершённым.
+Если `approval_required = false`, статус `done` завершает дело. Уполномоченный
+родитель также может отметить выполнение за ребёнка. Если проверка обязательна,
+отметка выполнения сама по себе не подтверждает дело и не начисляет баллы.
 
 ### 16.5. Overdue
 
@@ -1320,49 +977,29 @@ recurrence_times_json. По умолчанию используется обще
 
 ### 19.1. Mobile UI
 
-См. изображение 1.
-
-Обязательные блоки сверху вниз:
-
-1. header:
-   - `Доброе утро, семья ☀️` или аналог по времени суток;
-   - notification bell.
-2. family avatar row:
-   - мама, папа, дети;
-   - цветовые точки;
-   - активный фильтр по member при нажатии.
-3. card `Сегодня`:
-   - timeline list;
-   - 4–6 ближайших событий;
-   - переключение `День / Неделя / Месяц`;
-   - all-day информация о выбранном дне;
-   - кнопка перехода в годовой календарь.
-4. `Нужно внимание`:
-   - подтверждения;
-   - просроченные поручения;
-   - события завтра, которые требуют подготовки.
-5. `Быстрые действия`:
-   - `+ Дело`;
-   - `+ Поручение`;
-   - `+ Событие`.
-6. bottom nav.
+Приветствие по местному времени, уведомления, участники, доступный профиль,
+переключатель «День / Неделя / Месяц», записи, сводка и быстрые действия
+«Дело» и «Событие». Поручение создаётся выбором исполнителя в форме дела.
+Нижняя навигация не закрывает последнюю кнопку. По умолчанию открыт день.
 
 ### 19.2. Desktop UI
 
-На desktop экран Today и Calendar могут быть объединены:
-
-- слева navigation;
-- в центре календарная неделя;
-- справа attention/actions/feed.
-
-См. изображение 3.
+По умолчанию открыта неделя. Явно выбранные вид и дата сохраняются в URL.
+Вид «День» на всех устройствах показывает записи списком без пустых часов.
+Неделя состоит из семи соседних списков: сначала записи на весь день,
+затем по времени. При нехватке места доступна прокрутка по обеим осям.
+Шапка и панели не смещаются при прокрутке центра. Годовой календарь остаётся
+отдельным экраном.
 
 ### 19.3. Acceptance criteria
 
-- Пользователь за 3 секунды понимает, что происходит сегодня.
-- Создание дела/поручения/события доступно с первого экрана.
-- Никакой блок не выглядит как корпоративная CRM.
-- Аватары используются в событиях и карточках внимания.
+- Записи с одинаковым временем и длинные названия не перекрываются.
+  Подробности открываются над текущим экраном, после закрытия позиция сохраняется.
+- «Нужно внимание» не зависит от открытого месяца: подтверждения, просроченные
+  дела, затем важные и срочные записи ближайших 168 часов. Прошедшее занятие
+  не становится долгом. Обычные завтрашние записи идут в «Завтра» без дублей.
+- Сначала видны пять записей блока, остальные доступны через «Показать все».
+  Подробная приёмка: [сценарии продукта](docs/product/user-flows.md).
 
 ---
 
@@ -1594,17 +1231,17 @@ export type NotificationType =
 - Нажатие открывает inbox.
 - В inbox можно отметить все прочитанными.
 
-### 23.3. Web Push (Stage 14)
+### 23.3. Web Push
 
-Stage 14.1-14.4 переводит Web Push из post-MVP в текущую реализацию:
-собственная сборка PocketBase 0.38.2 с Go-расширением/webpush-go, закрытые
-push_subscriptions и push_deliveries в SQLite, session-bound subscriptions,
-server authorization recheck и device revoke при logout. В payload нейтральный
-текст без семейных подробностей. UI настроек доступен из профиля, iPhone требует
-установки на домашний экран и явного разрешения. Описание: docs/technical/web-push.md.
-Production по IP использует доверенный короткоживущий сертификат и Caddy;
-готовятся только локальные файлы, VPS меняется после отдельного разрешения.
-Настоящая доставка на iPhone/desktop проверяется в Stage 14.5.
+Собственная сборка PocketBase с Go-расширением использует закрытые коллекции
+`push_subscriptions` и `push_deliveries`. Подписка привязана к сессии, перед
+доставкой повторно проверяются права. Выход отзывает подписку устройства.
+Системный текст не раскрывает семейных подробностей. На iPhone нужны установка
+на экран «Домой» и разрешение пользователя.
+
+Проверяйте отдельно [серверное напоминание](docs/technical/reminders.md),
+[доставку и переход](docs/technical/web-push.md). Статус отправки не доказывает
+появление баннера на устройстве.
 
 Компоненты:
 
@@ -1620,53 +1257,25 @@ Production по IP использует доверенный короткожи�
 
 ### 24.1. Manifest
 
-`static/manifest.webmanifest`:
-
-```json
-{
-  "name": "FamilyTime",
-  "short_name": "FamilyTime",
-  "description": "Семейный календарь, дела и поручения",
-  "start_url": "/app/today",
-  "scope": "/",
-  "display": "standalone",
-  "background_color": "#fffaf3",
-  "theme_color": "#73b95f",
-  "orientation": "portrait-primary",
-  "icons": [
-    {
-      "src": "/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    },
-    {
-      "src": "/icons/maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
-  ]
-}
-```
+Источником параметров установки служит [манифест](apps/web/static/manifest.webmanifest).
+Начальный маршрут `/app/today`, режим standalone. Проверяйте обычные и maskable
+иконки, прямой вход, обновление и восстановление после потери сети.
 
 ### 24.2. Offline behavior
 
-MVP:
+[Service worker](apps/web/src/service-worker.ts) кеширует оболочку и ресурсы,
+но не ответы API с данными семьи. Черновики создания разделены по семье,
+профилю и вкладке. Восстановление связи не должно повторно создавать записи.
+Статическую сборку проверяйте через preview, не Vite dev.
 
-- app shell cached;
-- последний открытый Today/Calendar можно показать из memory/local cache;
-- при offline показывать banner `Нет сети — показываем сохранённые данные`.
+### 24.3. Виджеты Scriptable
 
-Post-MVP:
-
-- offline create drafts;
-- sync queue;
-- conflict resolution.
+[Скрипт](apps/web/static/widgets/FamilyTime.js) использует отдельное подключение
+с ограниченной видимостью. Большой «День семьи» показывает детали выполнения
+и прогресс чек-листа, не загружает защищённые фото и внешние ссылки.
+Отдельно проверяйте малый и средний размеры и открытие нужного выполнения.
+См. [сценарий устройства](docs/product/user-flows.md#виджеты-iphone-scriptable)
+и [контракт доступа](docs/technical/data-model.md#подключения-виджетов).
 
 ---
 
@@ -1715,17 +1324,10 @@ const createAssignmentSchema = z.object({
 
 ## 27. Поиск
 
-MVP:
-
-- search bar на desktop;
-- поиск по title/description в пределах активной семьи;
-- типы: events/tasks/assignments.
-
-Post-MVP:
-
-- fuzzy search;
-- быстрый command palette;
-- поиск по людям и категориям.
+На телефоне и desktop доступен `/app/search`. Поиск не зависит от регистра,
+учитывает активную семью и видимость. Отдельные фильтры для событий и дел;
+личные и назначенные дела показаны вместе. Устаревший ответ не должен
+раскрывать результаты прежней семьи или профиля после переключения.
 
 ---
 
@@ -1782,93 +1384,44 @@ Post-MVP:
 
 ### 30.3. Admin UI
 
-PocketBase admin path `/_/`:
-
-- проксировать только при необходимости;
-- защитить дополнительно через Caddy Basic Auth или allowlist;
-- использовать сильный пароль админа.
+На публичном адресе доступ к панели PocketBase и административным API закрыт.
+Для сопровождения используйте защищённый доступ, не меняя публичные правила.
 
 ### 30.4. Files
 
-- Ограничить типы файлов для avatar: `image/jpeg`, `image/png`, `image/webp`.
-- Ограничить размер avatar, например до 2 МБ.
-- Вложения post-MVP ограничить до разумного размера.
+Проверяйте доступ к файлам, размер, формат и декодирование на сервере.
+При замене аватара удаляйте старый файл после успешного сохранения. Фото
+относятся к конкретному выполнению и удаляются при окончательном завершении,
+не в ожидании проверки. Ссылки и другие даты серии сохраняются.
+Подробности: [модель данных](docs/technical/data-model.md).
 
 ---
 
 ## 31. Backups
 
-Обязательно для production:
-
-- ежедневный backup `pb_data`;
-- хранить минимум 7 дневных копий;
-- желательно еженедельные копии за месяц;
-- off-site backup, если будет возможность;
-- документированный restore-процесс.
-
-`deploy/backup.sh` должен:
-
-1. остановить PocketBase или использовать встроенный backup API;
-2. создать архив;
-3. проверить размер;
-4. удалить старые backups по retention;
-5. залогировать результат.
+В production нужны регулярные копии, резервирование перед переключением
+и проверяемый откат. [Скрипт](deploy/backup.sh) сохраняет последние семь
+архивов, а не обязательно семь разных календарных дней. Внешние зашифрованные
+копии на Mac и проверка восстановления описаны в [эксплуатации](deploy/OPERATIONS.md).
+Не проверяйте восстановление поверх рабочей базы.
 
 ---
 
 ## 32. Deployment
 
-### 32.1. Caddyfile
+Production: HOSTKEY, [Caddy](deploy/Caddyfile) раздаёт статику из
+`/opt/familytime/current/web` с fallback `200.html` и проксирует разрешённые
+маршруты. [Служба PocketBase](deploy/familytime-pocketbase.service) слушает
+loopback; постоянные данные в `/var/lib/familytime/pb_data` отделены от кода.
 
-```caddyfile
-family.example.com {
-    encode zstd gzip
-
-    handle /api/* {
-        reverse_proxy 127.0.0.1:8090
-    }
-
-    handle /_/* {
-        reverse_proxy 127.0.0.1:8090
-    }
-
-    root * /var/www/family-time
-    try_files {path} /index.html
-    file_server
-}
-```
-
-Если SvelteKit static fallback генерирует `200.html`, Caddy `try_files` нужно настроить под фактический fallback-файл.
-
-### 32.2. systemd PocketBase
-
-```ini
-[Unit]
-Description=FamilyTime PocketBase
-After=network.target
-
-[Service]
-Type=simple
-User=familytime
-Group=familytime
-WorkingDirectory=/opt/familytime/pocketbase
-ExecStart=/opt/familytime/pocketbase/pocketbase serve --http=127.0.0.1:8090
-Restart=on-failure
-RestartSec=5
-LimitNOFILE=4096
-
-[Install]
-WantedBy=multi-user.target
-```
-
-### 32.3. Build/deploy frontend
-
-```bash
-cd apps/web
-pnpm install
-pnpm build
-rsync -av --delete build/ user@server:/var/www/family-time/
-```
+- [GitHub Actions](.github/workflows/deploy.yml) проверяет PR и собирает общий
+  версионный архив. Слияние в main запускает выпуск, не локальную проверку.
+- Сверяйте миграции с опубликованным commit. При изменениях миграций либо
+  неизвестной базе сравнения требуется подтверждение production-migrations.
+  Не обходите проверки изолированной копии, резервирование и откат.
+- Проверяйте не только health и версию: пройдите целевой пользовательский
+  сценарий на нужной сборке. Применяйте [процедуру выпуска](deploy/GITHUB.md).
+  [Публикация документации](docs/publishing.md) отделена от архива приложения.
 
 ---
 
@@ -1894,81 +1447,42 @@ rsync -av --delete build/ user@server:/var/www/family-time/
 
 ### 33.3. Data retention
 
-MVP can keep all history. Later add archive/cleanup for old activity events.
+Архивация записей не означает удаление истории. Учитывайте отдельные правила
+для фото завершённых дел и сроки хранения резервных копий. Не удаляйте
+историю активности по собственной инициативе.
 
 ---
 
 ## 34. Тестирование
 
-### 34.1. Unit tests
+Глубина локальных проверок зависит от риска и затронутых сценариев.
+[Матрица приёмки](docs/quality.md) определяет наблюдаемый результат,
+[локальное руководство](docs/development.md) содержит команды. Это не отменяет
+обязательные проверки CI при поставке.
 
-Покрыть:
-
-- date range calculation;
-- recurrence generation;
-- permission helpers;
-- status transitions;
-- validation schemas;
-- category/icon mapping.
-
-### 34.2. Component tests
-
-Покрыть:
-
-- `MemberAvatar`;
-- `EventCard`;
-- `AssignmentCard`;
-- `SegmentedControl`;
-- `ComposerSheet`;
-- `TodayTimeline`.
-
-### 34.3. E2E tests
-
-Покрыть критичные сценарии:
-
-1. взрослый создаёт семью;
-2. родитель добавляет ребёнка;
-3. родитель создаёт поручение ребёнку;
-4. ребёнок отмечает поручение как выполненное;
-5. родитель подтверждает;
-6. событие отображается в Today и Calendar;
-7. desktop layout открывает week calendar.
+- Для дат, повторов, прав и статусов проверяйте граничные и отрицательные случаи.
+- Изменения форм и навигации проверяйте в работающем браузере. Тест разметки
+  сам по себе не проверяет жесты, фокус, контраст и переполнение.
+- Для сквозного семейного сценария проверьте регистрацию, добавление ребёнка,
+  назначение дела, выполнение, уведомление, подтверждение и ленту. Для дела
+  с наградой проверьте однократное начисление. Для расписания сверьте
+  «Сегодня» и «Календарь», включая перенос отдельной даты.
 
 ---
 
 ## 35. Seed data для разработки
 
-Создать seed-данные, совпадающие с референсами:
-
-Семья:
-
-- Мама — lavender;
-- Папа — blue;
-- Миша — green;
-- Аня — peach.
-
-События:
-
-- `08:00 Школа — Миша`, категория `school`;
-- `10:30 Врач — мама`, категория `health`;
-- `16:00 Забрать заказ — папа`, категория `shopping`;
-- `18:00 Тренировка — Аня`, категория `sport`;
-- `20:00 Семейный ужин — вся семья`, категория `family`.
-
-Attention:
-
-- `Миша отметил «Вынести мусор» как готово — подтвердить`;
-- `Завтра у Ани тренировка — подготовить форму`.
-
-Feed:
-
-- `Миша завершил дело «Вынести мусор»`;
-- `Аня добавила событие «Тренировка»`;
-- `Мама добавила событие «Врач»`.
+Новая регистрация без приглашения создаёт собственную семью без демонстрационных
+поручений. Регистрация по приглашению привязывается к подготовленному профилю.
+Для тестов создавайте отдельные вымышленные семьи и записи в изолированных
+базах. Не смешивайте их с локальной семьёй пользователя или production.
 
 ---
 
 ## 36. Implementation milestones
+
+Историческая последовательность первого запуска. Не является текущим списком
+работ или основанием для добавления новых этапов.
 
 ### Milestone 0 — project skeleton
 
@@ -2028,29 +1542,25 @@ Feed:
 
 ## 37. Definition of Done
 
-Фича считается готовой, если:
+Готовность определяется результатом конкретной задачи:
 
-- реализована по этому ТЗ;
-- не ломает mobile и desktop layouts;
-- не нарушает family isolation;
-- есть loading/error/empty states;
-- есть базовая доступность;
-- визуально соответствует референсам;
-- нет прямых PocketBase-запросов в глубине UI-компонентов, если они должны быть в API layer;
-- прошли `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build`, если эти команды уже настроены;
-- документация обновлена, если изменилась архитектура.
+1. Пользователь достигает согласованной цели в нужной среде. Сохранены права,
+   совместимость данных и затронутые смежные сценарии.
+2. Выполнены применимые проверки. Обнаруженные в задаче дефекты исправлены,
+   соответствующие сценарии повторены. Оставшиеся ограничения названы явно.
+3. При изменении поведения, интерфейса, схемы, интеграции или выпуска обновлены
+   затронутые руководства и проверены их ссылки.
+4. Для порученной поставки подтверждены сборка, версия и фактическое поведение
+   после публикации. Для локальной работы публикация не требуется.
 
 ---
 
 ## 38. Приоритеты при спорных решениях
 
-1. Простота и надёжность на маленьком VPS.
-2. Безопасная изоляция семейных данных.
-3. Дружелюбный UX.
-4. Красивый визуал по референсам.
-5. Быстрое создание дела/поручения/события.
-6. Поддерживаемый код.
-7. Расширяемость без premature overengineering.
+1. Безопасность, изоляция семей и сохранность данных.
+2. Достижение согласованного результата и доступность для пользователя.
+3. Надёжность и производительность на фактической инфраструктуре.
+4. Целостность дизайна, простота сопровождения и развития.
 
 ---
 
@@ -2070,6 +1580,5 @@ Feed:
 
 Главное визуальное правило:
 
-```txt
-Тёплый семейный минимализм: аватары, пастель, мягкие карточки, крупные кнопки, спокойствие.
-```
+Участники и важные действия различимы с первого взгляда в обеих темах.
+Стиль помогает быстро понять день и не мешает чтению и управлению.
